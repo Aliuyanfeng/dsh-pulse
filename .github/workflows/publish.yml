@@ -1,0 +1,81 @@
+# 发布到 npm
+#
+# 触发方式：发布一个 GitHub Release（`on: release`），或 Actions 页手动触发。
+#
+# 为什么以 Release 为发布按钮：Release 是「这个版本可以发了」的明确动作，
+# 而且 tag 与 package.json 的版本号可以互相校验（见下）。手动触发留作补救，
+# 但手动触发时没有 tag 可比，所以那一步只对 release 事件生效。
+#
+# 凭据：NPM_TOKEN（Automation 类型的 npm token，存在仓库 Secrets 里）。
+# 不用 OIDC 可信发布的原因：OIDC 需要 npm 账号侧先完成 trusted publisher 绑定，
+# 而那一步只能在网页上做一次；Automation token 在任何场景都可用，包括
+# workflow_dispatch 手动触发（OIDC 在手动触发时 provenance 会缺 ref，容易踩坑）。
+
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # 仅在 release 事件下校验：workflow_dispatch 手动触发时 GITHUB_REF_NAME
+      # 是分支名（如 main），与版本号必然不等，会导致手动触发 100% 失败。
+      - name: Verify tag matches package.json version
+        if: github.event_name == 'release'
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          echo "tag:     $TAG_VERSION"
+          echo "package: $PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag v$TAG_VERSION does not match package.json version $PKG_VERSION"
+            exit 1
+          fi
+
+      - name: Check package contents
+        run: npm pack --dry-run
+
+      # 发布门槛：与 ci.yml 同一条命令。发布是不可逆的（同版本号不能重发），
+      # 所以宁可在这里多花一分钟，也不要把没跑过校验的代码推上 npm。
+      - name: Run regression suite
+        run: npm run verify
+
+      # 幂等守卫：同版本重复触发（如删除 Release 后重发）时跳过而不是 403 报错。
+      # 注意：run 里的 exit 0 只结束当前步骤，无法跳过后续步骤，
+      # 因此必须把结果写入 $GITHUB_OUTPUT，由 Publish 步骤用 if 判断。
+      - name: Check if already published
+        id: guard
+        run: |
+          PKG_NAME="$(node -p "require('./package.json').name")"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          PUBLISHED="$(npm view "$PKG_NAME@$PKG_VERSION" version 2>/dev/null || true)"
+          if [ -n "$PUBLISHED" ]; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::$PKG_NAME@$PKG_VERSION is already on npm, skipping publish"
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish
+        if: steps.guard.outputs.already == 'false'
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

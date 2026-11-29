@@ -1,0 +1,72 @@
+{
+  "name": "dsh-pulse-overview",
+  "version": "0.3.0",
+  "description": "为 DeepSeek Harness 的会话欢迎页添加活动概览与最近一年的会话 / Token 活跃度热力图。",
+  "icon": "./assets/icon.svg",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-pulse",
+    "deepseek",
+    "deepseek-harness",
+    "heatmap",
+    "activity",
+    "statistics"
+  ],
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "verify": "node scripts/verify-config.mjs && node scripts/verify-activity.mjs && node scripts/verify-token-index.mjs && node scripts/verify-books.mjs && node scripts/verify-overview.mjs && node scripts/verify-host.mjs && node scripts/verify-client.mjs && node scripts/verify-render.mjs && node scripts/verify-placement.mjs",
+    "verify:strict": "node scripts/verify-config.mjs --strict && node scripts/verify-activity.mjs --strict && node scripts/verify-token-index.mjs --strict && node scripts/verify-books.mjs --strict && node scripts/verify-overview.mjs --strict && node scripts/verify-host.mjs --strict && node scripts/verify-client.mjs --strict && node scripts/verify-render.mjs --strict && node scripts/verify-placement.mjs --strict",
+    "verify:config": "node scripts/verify-config.mjs",
+    "verify:activity": "node scripts/verify-activity.mjs",
+    "verify:host": "node scripts/verify-host.mjs",
+    "verify:client": "node scripts/verify-client.mjs",
+    "verify:placement": "node scripts/verify-placement.mjs",
+    "verify:token-index": "node scripts/verify-token-index.mjs",
+    "verify:books": "node scripts/verify-books.mjs",
+    "verify:overview": "node scripts/verify-overview.mjs",
+    "verify:render": "node scripts/verify-render.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aliuyanfeng/dsh-pulse.git"
+  },
+  "homepage": "https://github.com/Aliuyanfeng/dsh-pulse#readme",
+  "bugs": {
+    "url": "https://github.com/Aliuyanfeng/dsh-pulse/issues"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ],
+      "platform": "web"
+    }
+  },
+  "exports": {
+    ".": {
+      "default": "./index.mjs"
+    },
+    "./client": "./client/index.mjs",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "lib",
+    "client",
+    "assets",
+    "locale",
+    "cordis.patch.yml",
+    "scripts",
+    "README.md",
+    "README_EN.md"
+  ]
+}
