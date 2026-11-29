@@ -1,124 +1,136 @@
-# 发布说明
+# 发布与收录
 
-## 发布前检查
+这份文档说明两件事：怎么把新版本发到 npm，以及怎么把插件提交到各个收录仓库。
 
-确认 `package.json` 包含：
+## 包名为什么是 `dsh-pulse-overview`
 
-- `name`（`dsh-pulse-overview`）
-- `version`
-- `main`（`index.mjs`）
-- `dsh.bundle.patch`（`./cordis.patch.yml`）
-- `files`
+npm 上的 `dsh-pulse` **已被他人占用**（`lightgrey/dsh-pulse`，功能与本插件重叠：
+usage/cost observatory + heatmap）。因此：
 
-发布包应包含：
+| | 值 |
+| --- | --- |
+| npm 包名 | `dsh-pulse-overview` |
+| GitHub 仓库名 | `dsh-pulse` |
+| 安装命令 | `dsh plugin --profile web add dsh-pulse-overview` |
 
-```text
-index.mjs
-lib/config.mjs
-lib/activity.mjs
-lib/sessions.mjs
-client/index.mjs
-assets/icon.svg
-locale/*.json                 # 8 份插件展示名
-cordis.patch.yml
-scripts/lib/skip-report.mjs
-scripts/verify-config.mjs
-scripts/verify-activity.mjs
-scripts/verify-host.mjs
-scripts/verify-client.mjs
-scripts/verify-placement.mjs
-README.md
-README_EN.md
-LICENSE
-package.json
-```
+**这个不一致是刻意的**：仓库名描述「这是什么」，包名必须全局唯一。改包名时
+`verify-config` 会检查它（见 `scripts/verify-config.mjs` 的「包名与版本」）。
 
-> `LICENSE` 由 npm 默认包含（无需写进 `files` 白名单），但它必须是真实存在的文件，
-> 否则 `npm pack` 会把这一行变成「找不到」的静默缺失。`PUBLISHING.md` / `DEBUGGING.md` /
-> `RELEASE_NOTES.md` / `.github/` 只进仓库、不入包。
+配置文件名也随之改了（`pulse-overview-config.json` / `pulse-overview-token-index.json`），
+避免与别人的 `dsh-pulse` 共用同一份配置。
 
-检查包内容：
+## 发布到 npm
+
+### 前置：配置 `NPM_TOKEN`
+
+发布工作流（`.github/workflows/publish.yml`）从仓库 Secrets 读 `NPM_TOKEN`。
+
+1. 打开 <https://www.npmjs.com/settings/~/tokens> → **Generate New Token** → 选 **Automation**
+   （Automation 类型才能绕过 2FA，Classic 的 Publish 类型也可以）
+2. 复制 token（`npm_` 开头），**只显示一次**
+3. 写入仓库 Secrets：
 
 ```bash
-npm pack --dry-run
+# 需要 repo 权限的 GitHub token
+gh secret set NPM_TOKEN --repo Aliuyanfeng/dsh-pulse
+# 然后粘贴 npm token
 ```
 
-发版前先跑一遍回归：`npm run verify`（全部通过时 rc=0）。
-四个脚本都不依赖浏览器或本机 DSH，正常情况下不会跳过；将来若加了环境相关校验，
-跳过必须显式打印未执行的断言数（见 `scripts/lib/skip-report.mjs`）。
+没有 `gh` 时，用网页：仓库 → Settings → Secrets and variables → Actions →
+New repository secret → Name 填 `NPM_TOKEN`。
 
-> 这条命令现在也是 **CI 的发布门槛**：`publish.yml` 在 `npm pack --dry-run` 之后、
-> 幂等检查之前会跑一次 `npm run verify`。发布不可逆（同版本号不能重发），
-> 所以宁可多花一分钟，也不要把没跑过校验的代码推上 npm。
-
-## 发布
-
-### 自动发布（推荐）
-
-仓库已配置 `.github/workflows/publish.yml`：**在 GitHub 上发布 Release 时自动发布到 npm**。
-tag 由 GitHub 在发布 Release 时自动创建，本地无需手动打 tag。
-
-发布使用 **OIDC 可信发布**（Trusted Publishing），CI 无需保存任何 token。
-首次使用需在 npmjs.com 配置一次：
-
-1. 打开 `https://www.npmjs.com/package/dsh-pulse` → `Settings` → 「Trusted publishing」。
-2. 选择 **GitHub Actions**，填写：
-
-   | 字段 | 值 |
-   | --- | --- |
-   | Organization or user | `Aliuyanfeng` |
-   | Repository | `dsh-pulse-overview` |
-   | Workflow filename | `publish.yml` |
-   | Environment name | 留空 |
-   | Allowed actions | 勾选 `npm publish` |
-
-3. 保存。
-
-> npm 保存时不会校验这些字段，填错只会在真正发布时报 `ENEEDAUTH`。
-> 字段名区分大小写，需与仓库完全一致。
-
-#### 发版流程
-
-**第一步：本地更新版本号并推送**
+### 发版流程
 
 ```bash
-# 1. 更新版本号（--no-git-tag-version 只改 package.json，不 commit 不打 tag）
-npm version patch --no-git-tag-version
+# 1. 改版本号（三处必须一致：package.json / RELEASE_NOTES 的新段落 / tag）
+npm version patch --no-git-tag-version   # 或手动改 package.json
 
-# 2. 同步 client/index.mjs 的 `const VERSION`（设置页标题旁显示）—— 漏改则版本徽标与实际不符
-grep -n "const VERSION" client/index.mjs
-
-# 3. 在 RELEASE_NOTES.md 顶部加一节
-
-# 4. 跑校验
+# 2. 跑一遍校验
 npm run verify
 
-# 5. 提交并推送
-git add -A
-git commit -m "chore: release v0.1.1"
-git push origin main
+# 3. 提交并打 tag
+git add -A && git commit -m "chore: release v0.3.1"
+git tag v0.3.1
+git push origin main --tags
+
+# 4. 在 GitHub 上创建 Release（这一步才是真正的发布按钮）
+#    Release 标题与内容照抄 RELEASE_NOTES.md 里对应版本的段落
 ```
 
-**第二步：在 GitHub 上发布 Release**
+`publish.yml` 在 `release: published` 时触发，会做四件事：
 
-1. 打开仓库 → Releases → **Draft a new release**。
-2. Tag 填 `v0.1.1`（必须与 `package.json` 的 version 完全一致，CI 会校验）。
-3. 正文可以直接粘贴 `RELEASE_NOTES.md` 里这一节。
-4. 点击 **Publish release** → `publish.yml` 自动跑校验并发布。
+1. **校验 tag 与 package.json 版本一致**（`v0.3.1` ↔ `0.3.1`），不一致直接失败
+2. `npm pack --dry-run` 检查打包内容
+3. **跑 `npm run verify`** —— 发布不可逆（同版本号不能重发），宁可多花一分钟
+4. 幂等守卫：同版本已在 npm 上就跳过（删 Release 后重发不会 403）
 
-### 手动发布（应急）
+也可以 `workflow_dispatch` 手动触发（跳过 tag 校验那一步）。
 
-```bash
-npm run verify
-npm publish --access public
+### 为什么用 token 而不是 OIDC 可信发布
+
+OIDC（`id-token: write` + npm 侧 trusted publisher 绑定）更安全，但需要先在 npm
+网页上完成一次绑定，且 `workflow_dispatch` 手动触发时 provenance 缺 ref 容易踩坑。
+`NPM_TOKEN` 在任何触发方式下都可用。想换成 OIDC 时，把 `publish.yml` 里 Publish
+步骤的 `env: NODE_AUTH_TOKEN` 删掉、并在 npm 侧绑定本仓库即可（dsh-soul 就是这么做的）。
+
+## 提交到收录仓库
+
+### `awesome-dsh-plugin`（可提 PR）
+
+仓库：<https://github.com/awesome-dsh-plugin/awesome-dsh-plugin>
+
+**提交物是一个文件**，不是改 README（两个 README 由脚本从 `data/plugins/*.yml` 生成）：
+
+```
+data/plugins/Aliuyanfeng__dsh-pulse.yml
 ```
 
-需要本机已 `npm login`。OIDC 的溯源证明只有 CI 发布时才会生成。
+内容（本仓库根目录的 `_awesome-entry.yml` 就是它，直接复制）：
 
-## 幂等与回滚
+```yaml
+url: https://github.com/Aliuyanfeng/dsh-pulse
+name: Aliuyanfeng/dsh-pulse
+category: usage
+icon: https://raw.githubusercontent.com/Aliuyanfeng/dsh-pulse/main/assets/icon-180.png
+description:
+  en: '...'
+  zh: '...'
+```
 
-- `publish.yml` 有幂等守卫：同版本已在 npm 上时打印 warning 并跳过，不会 403 失败。
-- npm 不允许覆盖已发布版本。发现严重问题时的做法：
-  - 小问题：发一个 patch 版本。
-  - 严重问题：`npm deprecate dsh-pulse@0.1.0 "原因与替代版本"`，再发修复版本。
-    不要尝试 `npm unpublish` —— 24 小时内也只在极少数情况下被允许，且会破坏已安装用户的锁文件。
+CI 会自动检查这几点（不合格直接红叉，不经过人）：
+
+- **文件名**必须等于 `url` 推出的 slug：`owner__repo.yml`
+- **url** 必须是 `https://github.com/owner/repo` 形状
+- **category** 必须是 24 个合法值之一（`agi` `ui` `usage` `theme` `model` `identity`
+  `session` `memory` `tools` `wsl` `browser` `vision` `voice` `docs` `skill` `workflow`
+  `git` `notify` `dev` `security` `remote` `market` `fun`）
+- **description.en** 必填、非空、**单行**、以句号结尾
+- **icon / tarball** 出现时必须托管在 GitHub，且类型正确（位图 `.png/.jpg/.jpeg/.webp`，
+  **不收 SVG** —— 所以仓库里放了 `assets/icon-180.png`）
+- **不要在文件里写注释**：YAML 里的东西就是数据
+
+分类选 `usage` 而不是 `ui`：同类的 `dsh-heatmap`、`dsh-usage-analytics`、
+`dsh-usage-dashboard-plus` 都用 `usage`。
+
+本地预检（不装依赖也能跑）：`node scripts/generate-readme.mjs` 会跑与 CI 同一套校验。
+
+### `dsh-market`（不能提 PR）
+
+仓库：<https://github.com/dsh-market/dsh-market>
+
+这是**市场客户端本身**，不是收录清单 —— 它从 npm registry 抓包。**发到 npm 就等于
+被它收录**，不需要 PR。
+
+### `LivXue/dsh-plugin-shop`（可提 issue / PR）
+
+仓库：<https://github.com/LivXue/dsh-plugin-shop>（665 stars，每日刷新，发布前人工审核）
+
+描述写的是「sourced across the Internet, reviewed before publishing」，即**自动抓取
++ 人工审核**。它的 `pull_request_creation_policy` 是 `all`，所以也可以提 PR 或 issue
+主动告知，但不保证有固定格式。
+
+### `zhu1090093659/dsh-web`（不能直接提 PR）
+
+仓库：<https://github.com/zhu1090093659/dsh-web>（10687 stars，`pull_request_creation_policy: collaborators_only`）
+
+**只接受协作者 PR**。想收录只能开 issue 请求，或等它自己抓取。
