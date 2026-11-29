@@ -21,57 +21,75 @@ usage/cost observatory + heatmap）。因此：
 
 ## 发布到 npm
 
-### 前置：配置 `NPM_TOKEN`
+发布使用 **OIDC 可信发布（Trusted Publishing）**：CI **不保存任何 token**，
+也不需要 `NPM_TOKEN` secret。runner 用 `id-token: write` 拿一份短期 OIDC 令牌，
+npm 侧凭「仓库 + 工作流文件名」的绑定关系认这份令牌；溯源证明（provenance）
+自动生成，无需 `--provenance` 参数。
 
-发布工作流（`.github/workflows/publish.yml`）从仓库 Secrets 读 `NPM_TOKEN`。
+### 首次配置：在 npmjs.com 上绑定一次（只需一次，不进代码）
 
-1. 打开 <https://www.npmjs.com/settings/~/tokens> → **Generate New Token** → 选 **Automation**
-   （Automation 类型才能绕过 2FA，Classic 的 Publish 类型也可以）
-2. 复制 token（`npm_` 开头），**只显示一次**
-3. 写入仓库 Secrets：
+1. 先把包发布一次**建立条目**（OIDC 只能在已存在的包上绑定）：
 
-```bash
-# 需要 repo 权限的 GitHub token
-gh secret set NPM_TOKEN --repo Aliuyanfeng/dsh-pulse
-# 然后粘贴 npm token
-```
+   ```bash
+   # 本地手动发第一次（需要一个 Automation token，只用这一次）
+   npm login                    # 或 npm config set //registry.npmjs.org/:_authToken=npm_xxx
+   npm publish --access public
+   ```
 
-没有 `gh` 时，用网页：仓库 → Settings → Secrets and variables → Actions →
-New repository secret → Name 填 `NPM_TOKEN`。
+   > 这一步无法用 OIDC 完成 —— 包还不存在时没有 Settings 页面可绑。
+   > 之后的所有版本都走 CI，不再需要 token。
+
+2. 打开 `https://www.npmjs.com/package/dsh-pulse-overview` → **Settings** →
+   **Trusted publishing**。
+
+3. 选择 **GitHub Actions**，填写：
+
+   | 字段 | 值 |
+   | --- | --- |
+   | Organization or user | `Aliuyanfeng` |
+   | Repository | `dsh-pulse` |
+   | Workflow filename | `publish.yml` |
+   | Environment name | 留空 |
+   | Allowed actions | 勾选 `npm publish` |
+
+4. 保存。
+
+> npm 保存时**不会校验**这些字段，填错只会在真正发布时报 `ENEEDAUTH`。
+> 字段名区分大小写，需与仓库完全一致（注意 `Repository` 填 `dsh-pulse`，
+> 不是包名 `dsh-pulse-overview`）。
 
 ### 发版流程
 
 ```bash
-# 1. 改版本号（三处必须一致：package.json / RELEASE_NOTES 的新段落 / tag）
+# 1. 改版本号（package.json 与 RELEASE_NOTES.md 的新段落要一致）
 npm version patch --no-git-tag-version   # 或手动改 package.json
 
 # 2. 跑一遍校验
 npm run verify
 
-# 3. 提交并打 tag
+# 3. 提交
 git add -A && git commit -m "chore: release v0.3.1"
-git tag v0.3.1
-git push origin main --tags
-
-# 4. 在 GitHub 上创建 Release（这一步才是真正的发布按钮）
-#    Release 标题与内容照抄 RELEASE_NOTES.md 里对应版本的段落
+git push origin main
 ```
 
-`publish.yml` 在 `release: published` 时触发，会做四件事：
+4. **在 GitHub 上创建 Release**（这一步才是真正的发布按钮）：
+   - Tag 填 `v0.3.1`（GitHub 会自动创建这个 tag，本地不用手动打）
+   - 标题与内容照抄 `RELEASE_NOTES.md` 里对应版本的段落
 
-1. **校验 tag 与 package.json 版本一致**（`v0.3.1` ↔ `0.3.1`），不一致直接失败
-2. `npm pack --dry-run` 检查打包内容
-3. **跑 `npm run verify`** —— 发布不可逆（同版本号不能重发），宁可多花一分钟
-4. 幂等守卫：同版本已在 npm 上就跳过（删 Release 后重发不会 403）
+`publish.yml` 在 `release: published` 时触发，会做五件事：
+
+1. 升级 npm CLI（OIDC 要求 ≥ 11.5.1）
+2. **校验 tag 与 package.json 版本一致**（`v0.3.1` ↔ `0.3.1`），不一致直接失败
+3. `npm pack --dry-run` 检查打包内容
+4. **跑 `npm run verify`** —— 发布不可逆（同版本号不能重发），宁可多花一分钟
+5. 幂等守卫：同版本已在 npm 上就跳过（删 Release 后重发不会 403）
 
 也可以 `workflow_dispatch` 手动触发（跳过 tag 校验那一步）。
 
-### 为什么用 token 而不是 OIDC 可信发布
+### 与 dsh-soul 的差异
 
-OIDC（`id-token: write` + npm 侧 trusted publisher 绑定）更安全，但需要先在 npm
-网页上完成一次绑定，且 `workflow_dispatch` 手动触发时 provenance 缺 ref 容易踩坑。
-`NPM_TOKEN` 在任何触发方式下都可用。想换成 OIDC 时，把 `publish.yml` 里 Publish
-步骤的 `env: NODE_AUTH_TOKEN` 删掉、并在 npm 侧绑定本仓库即可（dsh-soul 就是这么做的）。
+没有差异 —— `publish.yml` 与 `dsh-soul` 是同一套（同为 OIDC、同样五道闸门）。
+`dsh-soul` 从 2026-09-01 的 `d6e63cf` 起就是 OIDC，从未用过 `NPM_TOKEN`。
 
 ## 提交到收录仓库
 
@@ -85,7 +103,7 @@ OIDC（`id-token: write` + npm 侧 trusted publisher 绑定）更安全，但需
 data/plugins/Aliuyanfeng__dsh-pulse.yml
 ```
 
-内容（本仓库根目录的 `_awesome-entry.yml` 就是它，直接复制）：
+内容就在本仓库的 `contrib/awesome-dsh-plugin.yml`，直接复制：
 
 ```yaml
 url: https://github.com/Aliuyanfeng/dsh-pulse

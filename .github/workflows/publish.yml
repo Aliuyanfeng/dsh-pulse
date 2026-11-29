@@ -1,4 +1,4 @@
-# 发布到 npm
+# 发布到 npm（OIDC 可信发布，无需任何 token）
 #
 # 触发方式：发布一个 GitHub Release（`on: release`），或 Actions 页手动触发。
 #
@@ -6,10 +6,18 @@
 # 而且 tag 与 package.json 的版本号可以互相校验（见下）。手动触发留作补救，
 # 但手动触发时没有 tag 可比，所以那一步只对 release 事件生效。
 #
-# 凭据：NPM_TOKEN（Automation 类型的 npm token，存在仓库 Secrets 里）。
-# 不用 OIDC 可信发布的原因：OIDC 需要 npm 账号侧先完成 trusted publisher 绑定，
-# 而那一步只能在网页上做一次；Automation token 在任何场景都可用，包括
-# workflow_dispatch 手动触发（OIDC 在手动触发时 provenance 会缺 ref，容易踩坑）。
+# 凭据：**没有凭据**。`id-token: write` 让 runner 拿一份短期 OIDC 令牌，
+# npm 侧凭「仓库 + 工作流文件名」的绑定关系认这份令牌，不需要 NPM_TOKEN。
+# 溯源证明（provenance）在 OIDC 下自动生成，无需 --provenance 参数。
+#
+# 首次使用前需要在 npmjs.com 上做一次绑定（只在网页上做一次，不进代码）：
+#   npmjs.com → 包名 → Settings → Trusted publishing
+#     Organization or user: Aliuyanfeng
+#     Repository:           dsh-pulse
+#     Workflow filename:    publish.yml
+#     Environment name:     （留空）
+#     Allowed actions:      勾选 npm publish
+# 详见 PUBLISHING.md。
 
 name: Publish to npm
 
@@ -35,6 +43,10 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+
+      # OIDC 可信发布要求 npm CLI >= 11.5.1
+      - name: Upgrade npm
+        run: npm install -g npm@latest
 
       # 仅在 release 事件下校验：workflow_dispatch 手动触发时 GITHUB_REF_NAME
       # 是分支名（如 main），与版本号必然不等，会导致手动触发 100% 失败。
@@ -74,8 +86,8 @@ jobs:
             echo "already=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # 使用 OIDC 可信发布，无需 NPM_TOKEN。
+      # 溯源证明（provenance）在 OIDC 下自动生成，无需 --provenance 参数。
       - name: Publish
         if: steps.guard.outputs.already == 'false'
-        run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
