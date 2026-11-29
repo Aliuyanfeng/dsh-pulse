@@ -105,6 +105,55 @@ git push origin main
 4. **跑 `npm run verify`** —— 发布不可逆（同版本号不能重发），宁可多花一分钟
 5. 幂等守卫：同版本已在 npm 上就跳过（删 Release 后重发不会 403）
 
+### 发布后必须做的验证
+
+`npm view` 能查到版本 **不等于**包可用。首次发布（0.3.0）踩过的坑：
+
+**tarball 有 CDN 传播延迟，约 3 分钟。** 这段时间里 `npm view` 已经返回
+正确的版本号与 tarball URL，但实际 GET 那个 URL 是 404，`npm pack` 会报一条
+**误导性**的错误：
+
+```text
+npm error 404 This package name is not valid, because
+npm error 404  1. name can only contain URL-containing characters
+```
+
+这不是名字问题（名字明明是合法的）。判断发布是否真的成功，看元数据里的
+`time` 字段有没有这一版，而不是看 tarball 能否立刻下载：
+
+```bash
+npm view dsh-pulse-overview time --json | grep '"0.3.0"'
+```
+
+**三件套验证**（缺一不可）：
+
+```bash
+# 1. 真从 npm 下载（不是读缓存）
+npm pack dsh-pulse-overview@0.3.0
+
+# 2. 解包并确认运行期文件齐全
+tar -xzf dsh-pulse-overview-0.3.0.tgz
+ls package/index.mjs package/client/index.mjs package/cordis.patch.yml
+
+# 3. 入口可加载
+node --input-type=module -e "import('file:///<abs>/package/index.mjs').then(m => console.log(Object.keys(m)))"
+# → [ 'apply', 'name' ]
+```
+
+### 关于 `0.0.0-stage`
+
+包不存在时首次 `npm publish`，npm 会先建一个 **`0.0.0-stage` 占位版本**
+（staged publishing 机制）。它公开可见，且**删不掉**：
+
+```text
+npm error 403 Granular access tokens that bypass two-factor authentication
+may not perform this action.
+```
+
+`bypass_2fa` 的 granular token 被禁止 unpublish（见 npm 的
+`npm-gat-bypass2fa-deprecation`）。它无害 —— `latest` 指向的是真正的版本，
+占位符只是历史遗留。留着即可。
+
 也可以 `workflow_dispatch` 手动触发（跳过 tag 校验那一步）。
 
 ### 与 dsh-soul 的差异
