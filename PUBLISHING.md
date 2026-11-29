@@ -39,6 +39,27 @@ npm 侧凭「仓库 + 工作流文件名」的绑定关系认这份令牌；溯�
    > 这一步无法用 OIDC 完成 —— 包还不存在时没有 Settings 页面可绑。
    > 之后的所有版本都走 CI，不再需要 token。
 
+   **创建 token 时必须勾选「Bypass 2FA」。** npm 已从「Classic token（Automation /
+   Publish 二选一）」改版为**只有 Granular access token**，「Bypass 2FA」是创建时的
+   一个勾选项、**默认关闭**。不勾的表现不是创建失败，而是发布那一刻报 `EOTP`：
+
+   ```text
+   npm error code EOTP
+   npm error This operation requires a one-time password.
+   ```
+
+   勾错两次才发现很浪费，所以仓库根目录留了一个探测脚本：
+
+   ```bash
+   node scripts/check-npm-token.mjs <npm_token>
+   # ✓ token 有效，用户：aliuyanfeng
+   #   bypass_2fa: true
+   # ✓ 可以无 OTP 发布
+   ```
+
+   它读 `/-/npm/v1/tokens` 的元数据判断，不试发布、不改任何状态。
+   临时绕过也可以：`npm publish --otp=<6位码>`。
+
 2. 打开 `https://www.npmjs.com/package/dsh-pulse-overview` → **Settings** →
    **Trusted publishing**。
 
