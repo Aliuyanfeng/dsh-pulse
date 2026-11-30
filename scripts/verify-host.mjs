@@ -1,4 +1,4 @@
-// scripts/verify-host.mjs — 宿主入口与 HTTP 路由行为自检（npm run verify）
+﻿// scripts/verify-host.mjs — 宿主入口与 HTTP 路由行为自检（npm run verify）
 //
 // 做法：用假的 ctx / res 真的跑 apply()，再像客户端那样发请求 ——
 // 断言的是**接口返回的东西**，不是源码里有没有某段字符串：
@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { apply, name } from '../index.mjs'
 import { assertCount } from './lib/skip-report.mjs'
 
-const EXPECTED_ASSERTIONS = 26
+const EXPECTED_ASSERTIONS = 27
 
 let passed = 0
 const failures = []
@@ -337,6 +337,16 @@ await check('配置文件是 pulse-overview-config.json，与 soul 不共用', (
   assert.ok(indexSource.includes('pulse-overview-config.json'))
   // 只查字符串字面量：注释里提到 soul-config.json 是在解释「不共用」，不算违规。
   assert.equal(/['"]soul-config/.test(indexSource), false)
+})
+
+await check('索引文件名带 overview 前缀，且能回退读改名前的旧文件', () => {
+  // 0.3.0 之前包名是 dsh-pulse，索引叫 pulse-token-index.json。改名后若直接换路径，
+  // 老用户升级会白扫一遍（141 会话 / 277 MB 约 47 秒）—— 所以读的时候要回退。
+  assert.ok(indexSource.includes('pulse-overview-token-index.json'), '新索引文件名缺失')
+  assert.ok(indexSource.includes('pulse-token-index.json'), '缺少对旧索引文件名的引用')
+  assert.ok(indexSource.includes('legacyIndexPath'), '没有回退读取的入口')
+  // 回退只应发生在 ENOENT 上：新文件存在却读坏了，应该报错而不是静默读旧的。
+  assert.ok(/err\.code === 'ENOENT'/.test(indexSource), '回退没有限定在 ENOENT')
 })
 
 await check('宿主侧不解压 zstd', () => {

@@ -353,3 +353,43 @@ for section in sections:
     y += section.height
 out.save("D:/AliuProject/dsh-plugin/tmp/pulse-overview-preview.png")
 print("saved", out.size)
+
+
+# ── 单卡截图：README 的「截图」章节用 ──────────────────────────────────────
+# dsh-soul 的截图章节是一张图配一句图注。合并预览图适合「一眼看全」，
+# 但不适合逐块讲解 —— 一张 1960×2164 的图在 README 里被缩到看不清细节。
+# 所以额外导出四张单卡图（浅色 / 深色 × 概览 / 热力图）。
+
+def render_single(palette, which):
+    width = 900 * SCALE
+    pad_x = 40 * SCALE
+    top = 24 * SCALE
+    probe = Image.new("RGB", (10, 10))
+    probe_draw = ImageDraw.Draw(probe)
+
+    if which == "overview":
+        h = draw_overview(probe, probe_draw, 0, 0, width, palette, DATA)
+    else:
+        h = draw_heatmap(probe, probe_draw, 0, 0, width, palette, PAYLOAD["days"], "level",
+                         f"{DATA['sessionTotal']} 个会话")
+
+    img = Image.new("RGB", (int(width + pad_x * 2), int(top + h + 24 * SCALE)), hex_rgb(palette["bg"]))
+    draw = ImageDraw.Draw(img)
+    draw_card(img, draw, pad_x, top, width, int(h), palette)
+    if which == "overview":
+        draw_overview(img, draw, pad_x, top, width, palette, DATA)
+    else:
+        draw_heatmap(img, draw, pad_x, top, width, palette, PAYLOAD["days"], "level",
+                     f"{DATA['sessionTotal']} 个会话")
+    return img
+
+
+shots = [
+    ("overview-light", LIGHT, "overview"),
+    ("overview-dark", DARK, "overview"),
+    ("heatmap-light", LIGHT, "heatmap"),
+    ("heatmap-dark", DARK, "heatmap"),
+]
+for name, palette, which in shots:
+    render_single(palette, which).save(f"D:/AliuProject/dsh-plugin/tmp/{name}.png")
+print("saved", len(shots), "single-card screenshots")

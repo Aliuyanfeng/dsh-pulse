@@ -1,5 +1,18 @@
 # dsh-pulse-overview
 
+[简体中文](./README.md) | [English](./README_EN.md)
+
+[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Aliuyanfeng/badge.svg)](https://hub.xerj.org/contributors/Aliuyanfeng)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![npm version](https://img.shields.io/npm/v/dsh-pulse-overview)](https://www.npmjs.com/package/dsh-pulse-overview)
+[![npm downloads](https://img.shields.io/npm/dm/dsh-pulse-overview)](https://www.npmjs.com/package/dsh-pulse-overview)
+[![GitHub stars](https://img.shields.io/github/stars/Aliuyanfeng/dsh-pulse?style=social)](https://github.com/Aliuyanfeng/dsh-pulse/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/Aliuyanfeng/dsh-pulse)](https://github.com/Aliuyanfeng/dsh-pulse/issues)
+[![GitHub last commit](https://img.shields.io/github/last-commit/Aliuyanfeng/dsh-pulse)](https://github.com/Aliuyanfeng/dsh-pulse/commits)
+[![GitHub repo size](https://img.shields.io/github/repo-size/Aliuyanfeng/dsh-pulse)](https://github.com/Aliuyanfeng/dsh-pulse)
+[![Verify](https://github.com/Aliuyanfeng/dsh-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Aliuyanfeng/dsh-pulse/actions/workflows/ci.yml)
+[![Publish](https://github.com/Aliuyanfeng/dsh-pulse/actions/workflows/publish.yml/badge.svg)](https://github.com/Aliuyanfeng/dsh-pulse/actions/workflows/publish.yml)
+
 给 [DeepSeek Harness](https://github.com/deepseek-ai) 的**新会话页面**加两块统计：
 
 1. **活动概览** —— 一张 2 × 4 的指标卡，八项数据一眼看完；
@@ -70,6 +83,24 @@ Token 总量换算成「相当于读了多少部书」—— token 数字没有�
 窗口缩放时跟着变宽变窄。
 
 开始第一轮对话后，这个区域会随宿主一起消失 —— 这是宿主本来的行为。
+
+## 截图
+
+**活动概览（浅色）**
+
+![活动概览：八项指标、四个时间范围、24 小时分布与「≈ N 部书」](./screenshots/overview-light.png)
+
+**活动概览（深色）**
+
+![同一张卡在深色主题下](./screenshots/overview-dark.png)
+
+**活跃度热力图（浅色）**
+
+![热力图：最近一年每天一格，会话数与 Token 共用同一张网格](./screenshots/heatmap-light.png)
+
+**活跃度热力图（深色）**
+
+![同一张网格在深色主题下](./screenshots/heatmap-dark.png)
 
 ## 安装
 

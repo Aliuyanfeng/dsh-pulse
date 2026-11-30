@@ -52,8 +52,18 @@ function configPath() {
 }
 
 // token 索引：可再生的缓存，单独一个文件，删掉只会变慢。
+//
+// 0.3.0 之前包名叫 dsh-pulse，索引文件是 pulse-token-index.json。改名后路径变了，
+// 老用户的缓存会读不到、白扫一遍（141 会话 / 277 MB 约 47 秒）。所以启动时先看
+// 旧文件在不在：在就把它当成本文件的初值读进来（内容格式一致，都是 INDEX_VERSION
+// 版本化的），下次落盘自然写到新名字。迁移只做一次，旧文件不删 —— 万一要回退
+// 旧版本，缓存还在。
 function indexPath() {
   return join(dshHome(), 'pulse-overview-token-index.json')
+}
+
+function legacyIndexPath() {
+  return join(dshHome(), 'pulse-token-index.json')
 }
 
 // 会话根目录：与 pulse-overview-config.json 同级（$DSH_HOME/sessions）
@@ -161,7 +171,22 @@ async function readJsonBody(req, limit = MAX_BODY_BYTES) {
 function createIndexer(root) {
   const store = createIndexStore({
     path: indexPath(),
-    readFile: (path, encoding) => readFileSync(path, encoding),
+    // 读的时候先看新路径，没有就回退到改名前的旧文件（见 legacyIndexPath 的注释）。
+    // 只在「新文件不存在」时回退 —— 一旦新文件写出来，它才是唯一真相。
+    readFile: (path, encoding) => {
+      try {
+        return readFileSync(path, encoding)
+      } catch (err) {
+        if (err && err.code === 'ENOENT') {
+          try {
+            return readFileSync(legacyIndexPath(), encoding)
+          } catch {
+            throw err
+          }
+        }
+        throw err
+      }
+    },
     writeFile: (text) => {
       const file = indexPath()
       mkdirSync(dirname(file), { recursive: true })

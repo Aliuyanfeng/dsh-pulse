@@ -1,5 +1,18 @@
 # dsh-pulse-overview
 
+[简体中文](./README.md) | [English](./README_EN.md)
+
+[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Aliuyanfeng/badge.svg)](https://hub.xerj.org/contributors/Aliuyanfeng)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![npm version](https://img.shields.io/npm/v/dsh-pulse-overview)](https://www.npmjs.com/package/dsh-pulse-overview)
+[![npm downloads](https://img.shields.io/npm/dm/dsh-pulse-overview)](https://www.npmjs.com/package/dsh-pulse-overview)
+[![GitHub stars](https://img.shields.io/github/stars/Aliuyanfeng/dsh-pulse?style=social)](https://github.com/Aliuyanfeng/dsh-pulse/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/Aliuyanfeng/dsh-pulse)](https://github.com/Aliuyanfeng/dsh-pulse/issues)
+[![GitHub last commit](https://img.shields.io/github/last-commit/Aliuyanfeng/dsh-pulse)](https://github.com/Aliuyanfeng/dsh-pulse/commits)
+[![GitHub repo size](https://img.shields.io/github/repo-size/Aliuyanfeng/dsh-pulse)](https://github.com/Aliuyanfeng/dsh-pulse)
+[![Verify](https://github.com/Aliuyanfeng/dsh-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Aliuyanfeng/dsh-pulse/actions/workflows/ci.yml)
+[![Publish](https://github.com/Aliuyanfeng/dsh-pulse/actions/workflows/publish.yml/badge.svg)](https://github.com/Aliuyanfeng/dsh-pulse/actions/workflows/publish.yml)
+
 Two statistics panels for [DeepSeek Harness](https://github.com/deepseek-ai)'s **New Session** screen:
 
 1. **Activity overview** — a 2 × 4 metric grid, eight numbers at a glance;
@@ -76,6 +89,24 @@ vertically, as wide as the composer below them, resizing with the window.
 
 Once the first exchange begins, this area disappears along with the host's own
 hero region — that is the host's behaviour, not something this plugin adds.
+
+## Screenshots
+
+**Activity overview (light)**
+
+![Activity overview: eight metrics, four ranges, 24-hour histogram and "≈ N books"](./screenshots/overview-light.png)
+
+**Activity overview (dark)**
+
+![The same card in dark mode](./screenshots/overview-dark.png)
+
+**Activity heat map (light)**
+
+![Heat map: one cell per day for the past year, sessions and tokens share one grid](./screenshots/heatmap-light.png)
+
+**Activity heat map (dark)**
+
+![The same grid in dark mode](./screenshots/heatmap-dark.png)
 
 ## Install
 
