@@ -174,7 +174,9 @@ check('包名与版本', () => {
   // 包名是 dsh-pulse-overview 而不是 dsh-pulse：npm 上的 dsh-pulse 已被他人占用
   // （lightgrey/dsh-pulse，功能重叠）。仓库名仍是 dsh-pulse —— 这个不一致是刻意的。
   assert.equal(pkg.name, 'dsh-pulse-overview')
-  assert.equal(pkg.version, '0.3.0')
+  // 版本号只断言形状，不钉死具体值 —— 钉死会让每次发版都得改测试，
+  // 而「版本号是不是 semver」才是真正值得守的约束（npm 拒绝非法版本号）。
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
 })
 
 check('入口是 index.mjs（ESM）', () => {
