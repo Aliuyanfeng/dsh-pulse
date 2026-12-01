@@ -1,4 +1,4 @@
-"""Render the dsh-pulse overview + heat map preview from real payload + real theme tokens.
+﻿"""Render the dsh-pulse overview + heat map preview from real payload + real theme tokens.
 
 Draws the geometry the CSS produces (2x4 metric grid, 24-bar sparkline, 53x7 heat
 map) so the visual can be reviewed without a browser (the sandbox blocks Chrome's
@@ -112,8 +112,8 @@ def draw_overview(img, draw, x, y, width, palette, data):
     draw.text((x + pad_x, head_y - 2 * SCALE), "活动概览", font=f_title, fill=palette["label_primary"])
     title_w = draw.textlength("活动概览", font=f_title)
 
-    range_labels = ["全部", "365 天", "30 天", "7 天"]
-    draw_segmented(draw, x + pad_x + title_w + 8 * SCALE, head_y, range_labels, "全部", palette, card_rgb)
+    range_labels = ["今天", "全部", "365 天", "30 天", "7 天"]
+    draw_segmented(draw, x + pad_x + title_w + 8 * SCALE, head_y, range_labels, "今天", palette, card_rgb)
 
     # --- caption: 最近 N 天 · N 次会话 ---
     caption_y = head_y + 20 * SCALE + 10 * SCALE
@@ -329,14 +329,14 @@ DATA = {
         PAYLOAD["peakHour"] or "—",
         PAYLOAD["topModels"][0]["model"].split("/")[-1] if PAYLOAD["topModels"] else "—",
     ],
-    "subs": [None, None, None, "共 108 天", None, None, None,
+    "subs": [None, None, None, "今天", None, None, None,
              compact_zh(PAYLOAD["topModels"][0]["tokens"]) if PAYLOAD["topModels"] else None],
     "accents": [False, False, False, False, True, False, False, False],
     # 模型名是变长文本，组件给它降字号 + 省略号；预览图照做（这里按字符截断）。
     "compact": [False, False, False, False, False, False, False, True],
     "hours": PAYLOAD["hours"],
     "peakHour": PAYLOAD["peakHour"],
-    "caption": f"全部 {PAYLOAD['sessions']} 次会话",
+    "caption": f"今天 {PAYLOAD['sessions']} 次会话",
     "footnote": f"≈ {PAYLOAD['books']['count']} 部{PAYLOAD['books']['name']}",
     "sessionTotal": PAYLOAD["sessions"],
 }

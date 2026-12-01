@@ -1,4 +1,4 @@
-﻿// scripts/verify-host.mjs — 宿主入口与 HTTP 路由行为自检（npm run verify）
+// scripts/verify-host.mjs — 宿主入口与 HTTP 路由行为自检（npm run verify）
 //
 // 做法：用假的 ctx / res 真的跑 apply()，再像客户端那样发请求 ——
 // 断言的是**接口返回的东西**，不是源码里有没有某段字符串：
@@ -196,7 +196,7 @@ await check('GET /api/pulse/overview 返回 8 项指标与 24 小时直方图', 
   assert.equal(res.status, 200)
   assert.equal(res.json.ok, true)
   assert.equal(res.json.enabled, true)
-  assert.equal(res.json.range, 0, '缺省是「全部」（0 哨兵）')
+  assert.equal(res.json.range, 1, '缺省是「今天」（1）')
   // 磁盘上放了两个会话（都在今天）。
   assert.equal(res.json.sessions, 2)
   assert.equal(res.json.activeDays, 1)
@@ -205,7 +205,9 @@ await check('GET /api/pulse/overview 返回 8 项指标与 24 小时直方图', 
   assert.deepEqual(res.json.topModels, [])
 })
 
-await check('?range 支持全部 / 365 / 30 / 7，非法值回退全部', async () => {
+await check('?range 支持今天 / 全部 / 365 / 30 / 7，非法值回退今天', async () => {
+  const today = await call(routes.get('/api/pulse/overview'), { url: '/api/pulse/overview?range=today' })
+  assert.equal(today.json.range, 1)
   const all = await call(routes.get('/api/pulse/overview'), { url: '/api/pulse/overview?range=all' })
   assert.equal(all.json.range, 0)
   const year = await call(routes.get('/api/pulse/overview'), { url: '/api/pulse/overview?range=365' })
@@ -215,7 +217,7 @@ await check('?range 支持全部 / 365 / 30 / 7，非法值回退全部', async 
   const seven = await call(routes.get('/api/pulse/overview'), { url: '/api/pulse/overview?range=7' })
   assert.equal(seven.json.range, 7)
   const bad = await call(routes.get('/api/pulse/overview'), { url: '/api/pulse/overview?range=abc' })
-  assert.equal(bad.json.range, 0)
+  assert.equal(bad.json.range, 1)
 })
 
 await check('overview 非 GET 返回 405', async () => {

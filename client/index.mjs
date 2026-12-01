@@ -75,9 +75,10 @@ window.__ModuleLoader__.load({
     const METRIC_TOKENS = 'tokens'
 
     // 活动概览的时间范围选项（与 lib/overview.mjs 的 RANGE_VALUES 一致）。
-    // 0 是「全部」的哨兵值 —— 总 Token / 最长连续 / 活跃天数天然是全时段概念。
-    const OVERVIEW_RANGES = [0, 365, 30, 7]
-    const OVERVIEW_RANGE_DEFAULT = 0
+    // 1 是「今天」，0 是「全部」的哨兵值。默认「今天」—— 打开新会话时最想先知道
+    // 的是「我今天干了多少」，历史总量放在「全部」里。
+    const OVERVIEW_RANGES = [1, 0, 365, 30, 7]
+    const OVERVIEW_RANGE_DEFAULT = 1
 
     // -------------------------------------------------------------------------
     // 样式
@@ -260,6 +261,8 @@ window.__ModuleLoader__.load({
       'overview.stat.topModel': '常用模型',
       'overview.range.days': '{days} 天',
 'overview.range.all': '全部',
+'overview.range.today': '今天',
+'overview.caption.today': '今天 {sessions} 次会话',
 'overview.caption.all': '全部 {sessions} 次会话',
 'overview.span': '共 {days} 天',
       'overview.caption': '最近 {days} 天 · {sessions} 次会话',
@@ -309,6 +312,8 @@ window.__ModuleLoader__.load({
       'overview.stat.topModel': 'Top model',
       'overview.range.days': '{days} days',
 'overview.range.all': 'All',
+'overview.range.today': 'Today',
+'overview.caption.today': 'Today · {sessions} sessions',
 'overview.caption.all': 'All {sessions} sessions',
 'overview.span': '{days} days total',
       'overview.caption': 'Last {days} days · {sessions} sessions',
@@ -358,6 +363,8 @@ window.__ModuleLoader__.load({
       'overview.stat.topModel': 'Частая модель',
       'overview.range.days': '{days} дн.',
 'overview.range.all': 'Всё время',
+'overview.range.today': 'Сегодня',
+'overview.caption.today': 'Сегодня · сессий: {sessions}',
 'overview.caption.all': 'Всего сессий: {sessions}',
 'overview.span': 'всего {days} дн.',
       'overview.caption': 'Последние {days} дн. · сессий: {sessions}',
@@ -407,6 +414,8 @@ window.__ModuleLoader__.load({
       'overview.stat.topModel': 'よく使うモデル',
       'overview.range.days': '{days} 日',
 'overview.range.all': '全期間',
+'overview.range.today': '今日',
+'overview.caption.today': '今日 {sessions} 件のセッション',
 'overview.caption.all': '全期間 {sessions} 件のセッション',
 'overview.span': '計 {days} 日',
       'overview.caption': '直近 {days} 日 · セッション {sessions} 件',
@@ -456,6 +465,8 @@ window.__ModuleLoader__.load({
       'overview.stat.topModel': 'Modelo habitual',
       'overview.range.days': '{days} días',
 'overview.range.all': 'Todo',
+'overview.range.today': 'Hoy',
+'overview.caption.today': 'Hoy · {sessions} sesiones',
 'overview.caption.all': '{sessions} sesiones en total',
 'overview.span': '{days} días en total',
       'overview.caption': 'Últimos {days} días · {sessions} sesiones',
@@ -505,6 +516,8 @@ window.__ModuleLoader__.load({
       'overview.stat.topModel': 'Modèle habituel',
       'overview.range.days': '{days} jours',
 'overview.range.all': 'Tout',
+'overview.range.today': 'Aujourd’hui',
+'overview.caption.today': 'Aujourd’hui · {sessions} sessions',
 'overview.caption.all': '{sessions} sessions au total',
 'overview.span': '{days} jours au total',
       'overview.caption': 'Derniers {days} jours · {sessions} sessions',
@@ -554,6 +567,8 @@ window.__ModuleLoader__.load({
       'overview.stat.topModel': 'Häufigstes Modell',
       'overview.range.days': '{days} Tage',
 'overview.range.all': 'Gesamt',
+'overview.range.today': 'Heute',
+'overview.caption.today': 'Heute · {sessions} Sitzungen',
 'overview.caption.all': 'Insgesamt {sessions} Sitzungen',
 'overview.span': '{days} Tage gesamt',
       'overview.caption': 'Letzte {days} Tage · {sessions} Sitzungen',
@@ -603,6 +618,8 @@ window.__ModuleLoader__.load({
       'overview.stat.topModel': 'Modelo frequente',
       'overview.range.days': '{days} dias',
 'overview.range.all': 'Tudo',
+'overview.range.today': 'Hoje',
+'overview.caption.today': 'Hoje · {sessions} sessões',
 'overview.caption.all': '{sessions} sessões no total',
 'overview.span': '{days} dias no total',
       'overview.caption': 'Últimos {days} dias · {sessions} sessões',
@@ -1137,8 +1154,11 @@ window.__ModuleLoader__.load({
         return slash >= 0 && slash < label.length - 1 ? label.slice(slash + 1) : label
       }
 
-      // 时间范围文案：0 是「全部」哨兵，其余是「N 天」。
-      const fmtRange = (days) => (days === 0 ? t('overview.range.all') : fmt(t('overview.range.days'), { days }))
+      // 时间范围文案：1 是「今天」，0 是「全部」哨兵，其余是「N 天」。
+      const fmtRange = (days) =>
+        days === 0 ? t('overview.range.all')
+          : days === 1 ? t('overview.range.today')
+            : fmt(t('overview.range.days'), { days })
 
       const rangeSwitch = e('div', { className: 'pulse-switch', role: 'tablist' },
         OVERVIEW_RANGES.map((days) =>
@@ -1198,15 +1218,21 @@ window.__ModuleLoader__.load({
         // 切换范围后 payload 要等一次网络往返，用 payload.range 会让说明行在那一瞬
         // 仍写着上一档（"全部 139 次会话" 配着选中的「30 天」，自相矛盾）。
         // 数字本身来自 payload，切换期间短暂显示旧数字是可接受的（下一条请求马上到）。
+        //
+        // 「活跃天数」的副标题交代分母：全部档写实际跨度（「共 108 天」），
+        // 今天档写「1 天」，其余写「N 天」。
         const activeDaysSub = range === 0
           ? (payload.spanDays > 0 ? fmt(t('overview.span'), { days: payload.spanDays }) : null)
           : fmtRange(range)
         body = [
           // 说明行：一句话交代「这张表统计的是哪个窗口的多少次会话」。
+          // 今天档说「今天 N 次会话」，比「最近 1 天 · N 次会话」自然。
           e('div', { className: 'pulse-ov-caption', key: 'caption' },
             range === 0
               ? fmt(t('overview.caption.all'), { sessions: payload.sessions })
-              : fmt(t('overview.caption'), { days: range, sessions: payload.sessions })),
+              : range === 1
+                ? fmt(t('overview.caption.today'), { sessions: payload.sessions })
+                : fmt(t('overview.caption'), { days: range, sessions: payload.sessions })),
           e('div', { className: 'pulse-ov-grid', key: 'grid' },
             cell(t('overview.stat.sessions'), payload.sessions || 0),
             cell(t('overview.stat.messages'), payload.messages || 0),

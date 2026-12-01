@@ -53,9 +53,13 @@ Eight metrics in a 2 × 4 grid:
 | Peak hours | The hour of day you work most |
 | Top model | The model you reach for most |
 
-Switch the range with **All / 365 / 30 / 7 days**; the default is **All**.
-Total tokens, longest streak and active days are whole-history concepts, so no
-window is applied by default — drop to 30 or 7 days when you want the recent picture.
+Switch the range with **Today / All / 365 / 30 / 7 days**; the default is **Today** —
+what you want first when opening a new session is "how much did I do today"; the
+all-time total is one click away.
+
+**Current and longest streak ignore the window**: a streak is inherently a multi-day
+concept. Truncating it to the window would pin it at 1 in the Today view, which is no
+longer a streak. Those two always use the full history; the other six follow the window.
 
 A **24-hour message histogram** sits at the bottom, peak bar filled solid, so your
 daily rhythm is visible at a glance.

@@ -1,4 +1,4 @@
-﻿// scripts/verify-render.mjs — 组件真实渲染自检（npm run verify，无浏览器）
+// scripts/verify-render.mjs — 组件真实渲染自检（npm run verify，无浏览器）
 //
 // 为什么需要它：样式与文案的回归（切换按钮没画出来、浮层数值用错指标、
 // 进度条不显示）在纯装配测试里看不出来 —— 那些测试只跑 apply()，不跑组件。
@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict'
 import { assertCount } from './lib/skip-report.mjs'
 
-const EXPECTED_ASSERTIONS = 28
+const EXPECTED_ASSERTIONS = 29
 
 let passed = 0
 const failures = []
@@ -159,8 +159,10 @@ const TRANSLATIONS = {
   'overview.stat.topModel': '常用模型',
   'overview.range.days': '{days} 天',
   'overview.range.all': '全部',
+  'overview.range.today': '今天',
   'overview.caption': '最近 {days} 天 · {sessions} 次会话',
   'overview.caption.all': '全部 {sessions} 次会话',
+  'overview.caption.today': '今天 {sessions} 次会话',
   'overview.span': '共 {days} 天',
   'overview.loading': '正在统计…',
   'overview.error': '概览加载失败',
@@ -516,7 +518,8 @@ function overviewPayloadOf(overrides = {}) {
     ok: true,
     enabled: true,
     // 默认「全部」档（0 哨兵），与客户端默认一致。
-    range: 0,
+    // 默认「今天」档（1），与客户端默认一致。
+    range: 1,
     spanDays: 482,
     today,
     sessions: 139,
@@ -576,6 +579,12 @@ const overviewEntry = await loadOverview()
 let ovTree = await render(overviewEntry.component, { t }, 'overview')
 await new Promise((resolve) => realSetTimeout(resolve, 0))
 ovTree = await render(overviewEntry.component, { t }, 'overview')
+
+await check('默认选中「今天」档（首次渲染的干净状态）', () => {
+  const buttons = findAll(ovTree, (n) => n.props && n.props.role === 'tab')
+  assert.equal(buttons[0].props['data-on'], '1', '默认没选中「今天」')
+  assert.equal(buttons[1].props['data-on'], '0')
+})
 
 await check('概览渲染出 8 个指标格（顺序与字典一致）', () => {
   const cells = findAll(ovTree, (n) => n.props && n.props.className === 'pulse-ov-cell')
@@ -645,20 +654,32 @@ await check('页脚显示「≈ N 部书」而不是消息数（含 hover 口径
   assert.ok(foot.props.title.includes('149.1') || foot.props.title.includes('149'), `title 没带含重复口径：${foot.props.title}`)
 })
 
-await check('说明行交代窗口与样本量（全部档不带天数）', () => {
+await check('默认「今天」档：说明行说今天，副标题写 1 天', () => {
   const caption = findAll(ovTree, (n) => n.props && n.props.className === 'pulse-ov-caption')[0]
   assert.ok(caption, '没有说明行')
   const text = textOf(caption)
-  assert.ok(text.includes('全部'), `说明行没写「全部」：${text}`)
+  assert.ok(text.includes('今天'), `说明行没写「今天」：${text}`)
   assert.ok(text.includes('139'), `说明行没带会话数：${text}`)
   assert.equal(text.includes('{sessions}'), false, '占位符没被替换')
+  const cells = findAll(ovTree, (n) => n.props && n.props.className === 'pulse-ov-cell')
+  const sub = findAll(cells[3], (n) => n.props && n.props.className === 'pulse-ov-sub')[0]
+  assert.ok(sub, '活跃天数没有副标题')
+  assert.equal(textOf(sub), '今天', `今天档的副标题应为「今天」：${textOf(sub)}`)
 })
 
-await check('「全部」档的活跃天数副标题用实际跨度', () => {
+await check('切到「全部」档后副标题改用实际跨度', async () => {
+  const buttons = findAll(ovTree, (n) => n.props && n.props.role === 'tab')
+  overviewPayload = overviewPayloadOf({ range: 0, sessions: 140, activeDays: 58 })
+  // 按钮顺序是 [今天, 全部, 365, 30, 7]，「全部」在下标 1。
+  buttons[1].props.onClick()
+  ovTree = await render(overviewEntry.component, { t }, 'overview')
   const cells = findAll(ovTree, (n) => n.props && n.props.className === 'pulse-ov-cell')
   const sub = findAll(cells[3], (n) => n.props && n.props.className === 'pulse-ov-sub')[0]
   assert.ok(sub, '活跃天数没有副标题')
   assert.ok(textOf(sub).includes('482'), `副标题没带实际跨度：${textOf(sub)}`)
+  // 说明行也要跟着换成「全部」措辞。
+  const caption = findAll(ovTree, (n) => n.props && n.props.className === 'pulse-ov-caption')[0]
+  assert.ok(textOf(caption).includes('全部'), `全部档说明行不对：${textOf(caption)}`)
 })
 
 await check('模型名是紧凑字号且带 title（长名截断但可 hover 看全）', () => {
@@ -671,23 +692,25 @@ await check('模型名是紧凑字号且带 title（长名截断但可 hover 看
   assert.equal(numberValue.props['data-compact'], undefined)
 })
 
-await check('四个时间范围按钮，默认选中「全部」', () => {
+await check('五个时间范围按钮，顺序是今天 / 全部 / 365 / 30 / 7', () => {
+  // 注意：这里验的是按钮集合与顺序，不验「默认选中」——前面几步已经点过按钮，
+  // 而 render 助手复用同一个 hook frame（state 不重置），所以此刻选中的是
+  // 「全部」。默认档由下面单独一条断言负责，它跑在干净的首次渲染上。
   const buttons = findAll(ovTree, (n) => n.props && n.props.role === 'tab')
-  assert.equal(buttons.length, 4)
-  assert.deepEqual(buttons.map(textOf), ['全部', '365 天', '30 天', '7 天'])
-  assert.equal(buttons[0].props['data-on'], '1')
+  assert.equal(buttons.length, 5)
+  assert.deepEqual(buttons.map(textOf), ['今天', '全部', '365 天', '30 天', '7 天'])
 })
 
 await check('切换时间范围会重新请求概览', async () => {
   const before = overviewCalls
   const buttons = findAll(ovTree, (n) => n.props && n.props.role === 'tab')
   overviewPayload = overviewPayloadOf({ range: 30, sessions: 22, activeDays: 12 })
-  // 按钮顺序是 [全部, 365, 30, 7]，所以「30 天」在下标 2。
-  buttons[2].props.onClick()
+  // 按钮顺序是 [今天, 全部, 365, 30, 7]，所以「30 天」在下标 3。
+  buttons[3].props.onClick()
   ovTree = await render(overviewEntry.component, { t }, 'overview')
   assert.ok(overviewCalls > before, '没有重新请求')
   const buttons2 = findAll(ovTree, (n) => n.props && n.props.role === 'tab')
-  assert.equal(buttons2[2].props['data-on'], '1')
+  assert.equal(buttons2[3].props['data-on'], '1')
   // 切到有限窗口后，说明行改回「最近 N 天」，活跃天数副标题也改回「N 天」。
   const caption = findAll(ovTree, (n) => n.props && n.props.className === 'pulse-ov-caption')[0]
   assert.ok(textOf(caption).includes('30'), `有限窗口的说明行没带天数：${textOf(caption)}`)

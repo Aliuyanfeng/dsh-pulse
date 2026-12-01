@@ -73,8 +73,10 @@ const KEY_LIST = [
   'overview.stat.topModel',
   'overview.range.days',
   'overview.range.all',
+  'overview.range.today',
   'overview.caption',
   'overview.caption.all',
+  'overview.caption.today',
   'overview.span',
   'overview.loading',
   'overview.error',
@@ -282,7 +284,7 @@ await check('8 份词典全部注册到 pulse 命名空间', () => {
   assert.deepEqual(locales.sort(), [...LOCALES].sort())
 })
 
-await check('每份词典都有且只有 46 个键', () => {
+await check('每份词典都有且只有 48 个键', () => {
   for (const { dict } of caseA.dicts) {
     const locale = Object.keys(dict)[0]
     assert.equal(Object.keys(dict[locale]).length, KEY_LIST.length, `${locale} 的键数不对`)
@@ -316,6 +318,7 @@ await check('占位符在每份词典里都保留（写错只会显示原文）'
     'overview.range.days': ['{days}'],
     'overview.caption': ['{days}', '{sessions}'],
     'overview.caption.all': ['{sessions}'],
+    'overview.caption.today': ['{sessions}'],
     'overview.span': ['{days}'],
     'overview.books': ['{count}', '{name}'],
     'overview.books.under': ['{name}'],

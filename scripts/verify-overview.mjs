@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs'
 import {
   RANGE_ALL,
   RANGE_DEFAULT,
+  RANGE_TODAY,
   RANGE_VALUES,
   buildOverview,
   createOverviewReader,
@@ -27,7 +28,7 @@ import {
 import { HOUR_BUCKETS } from '../lib/activity.mjs'
 import { assertCount } from './lib/skip-report.mjs'
 
-const EXPECTED_ASSERTIONS = 30
+const EXPECTED_ASSERTIONS = 32
 
 let passed = 0
 const failures = []
@@ -71,24 +72,25 @@ function day(tokens, messages, hourCounts) {
 
 console.log('\n[1] 范围参数')
 
-check('默认是「全部」（0 哨兵）', () => {
-  assert.equal(RANGE_ALL, 0)
-  assert.equal(RANGE_DEFAULT, 0)
-  assert.equal(normalizeRange(undefined), 0)
-  assert.equal(normalizeRange('abc'), 0)
-  assert.equal(normalizeRange(''), 0)
-  assert.equal(normalizeRange(NaN), 0)
-  assert.equal(normalizeRange('all'), 0)
+check('默认是「今天」（1）', () => {
+  assert.equal(RANGE_TODAY, 1)
+  assert.equal(RANGE_DEFAULT, 1)
+  assert.equal(normalizeRange(undefined), 1)
+  assert.equal(normalizeRange('abc'), 1)
+  assert.equal(normalizeRange(''), 1)
+  assert.equal(normalizeRange(NaN), 1)
+  assert.equal(normalizeRange('today'), 1)
 })
 
 check('0 与负数都归到「全部」', () => {
   assert.equal(normalizeRange(0), 0)
   assert.equal(normalizeRange(-5), 0)
   assert.equal(normalizeRange('0'), 0)
+  assert.equal(normalizeRange('all'), 0)
 })
 
 check('有限窗口夹到最近的一档（不含「全部」）', () => {
-  assert.deepEqual(RANGE_VALUES, [0, 365, 30, 7])
+  assert.deepEqual(RANGE_VALUES, [1, 0, 365, 30, 7])
   assert.equal(normalizeRange('365'), 365)
   assert.equal(normalizeRange('30'), 30)
   assert.equal(normalizeRange('7'), 7)
@@ -96,7 +98,13 @@ check('有限窗口夹到最近的一档（不含「全部」）', () => {
   // 那是语义不同的另一档（不是「最接近的有限窗口」）。
   assert.equal(normalizeRange(45), 30)
   assert.equal(normalizeRange(1000), 365)
-  assert.equal(normalizeRange(1), 7)
+  // 1 天就是「今天」本身，不该被夹到 7 天。
+  assert.equal(normalizeRange(1), 1)
+  // 「今天」是语义档不是窗口长度：2 天不该被它吸走（那样会得到只含今天的数字），
+  // 应落到最近的有限窗口 7 天。
+  assert.equal(normalizeRange(2), 7)
+  assert.equal(normalizeRange(4), 7)
+  assert.equal(normalizeRange(6), 7)
 })
 
 console.log('\n[2] 会话数 / 活跃天数（mtime 口径）')
@@ -256,6 +264,34 @@ check('streak 与 buildOverview 联动（索引日 + 会话日并集）', () => 
     now: NOW
   })
   assert.deepEqual([o.currentStreak, o.longestStreak], [3, 3])
+})
+
+check('连续天数跨窗口：切到「今天」档不会把 streak 压成 1', () => {
+  // 连续天数是多日概念。如果按窗口截断，「今天」档下它恒为 1，
+  // 而卡上「当前连续 1 天」对连续活跃了 3 天的人是错的。
+  const days = {
+    [dayKey(2026, 11, 27)]: day(10, 1),
+    [dayKey(2026, 11, 26)]: day(10, 1),
+    [dayKey(2026, 11, 25)]: day(10, 1)
+  }
+  const today = buildOverview({ mtimes: [], days, rangeDays: RANGE_TODAY, now: NOW })
+  assert.deepEqual([today.currentStreak, today.longestStreak], [3, 3], '「今天」档的 streak 被窗口截断了')
+  // 但窗口内的数字（会话 / 消息 / Token）必须只算今天。
+  assert.equal(today.messages, 1, '「今天」档不该把前两天的消息算进来')
+  assert.equal(today.activeDays, 1, '「今天」档的活跃天数应为 1')
+})
+
+check('「今天」档只统计今天：mtime 与 token 两侧都过滤', () => {
+  const o = buildOverview({
+    mtimes: [at(2026, 11, 27, 9), at(2026, 11, 26, 9)],
+    days: { [dayKey(2026, 11, 27)]: day(100, 2), [dayKey(2026, 11, 26)]: day(999, 9) },
+    rangeDays: RANGE_TODAY,
+    now: NOW
+  })
+  assert.equal(o.sessions, 1, '昨天开的会话不该算进「今天」')
+  assert.equal(o.messages, 2)
+  assert.equal(o.tokens, 100)
+  assert.equal(o.range, RANGE_TODAY)
 })
 
 console.log('\n[5] 常用模型')
