@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { apply, name } from '../index.mjs'
 import { assertCount } from './lib/skip-report.mjs'
 
-const EXPECTED_ASSERTIONS = 27
+const EXPECTED_ASSERTIONS = 29
 
 let passed = 0
 const failures = []
@@ -43,17 +43,34 @@ const configFile = join(home, 'pulse-overview-config.json')
 
 // ==================== 假宿主 ====================
 
+// 准入校验的开关：默认放行，测试里可切成 401 / 403 验证拒绝路径。
+// 真实的 requestRejection 看 cookie / Origin / Host，这里只模拟「结论」。
+let rejectionMode = undefined
+let rejectionThrows = false
+let rejectionCalls = 0
+
 function createCtx() {
   const routes = new Map()
   const ctx = {
     inject(deps, callback) {
+      // 宿主侧依赖：路由要 webServer，准入校验要 connection。
       if (!Array.isArray(deps) || !deps.includes('webServer')) return
+      if (!deps.includes('connection')) {
+        throw new Error('缺少 connection 依赖：路由没有准入校验')
+      }
       callback({
         webServer: {
           register(spec) {
             // 同一路径重复注册是宿主侧的 bug，这里直接暴露出来。
             if (routes.has(spec.path)) throw new Error(`重复注册路由：${spec.path}`)
             routes.set(spec.path, spec)
+          }
+        },
+        connection: {
+          requestRejection() {
+            rejectionCalls += 1
+            if (rejectionThrows) throw new Error('宿主内部故障')
+            return rejectionMode
           }
         }
       })
@@ -135,6 +152,51 @@ await check('注册了三条精确路由', () => {
   assert.equal(routes.get('/api/pulse/activity').kind, 'exact')
   assert.equal(routes.get('/api/pulse/config').kind, 'exact')
   assert.equal(routes.get('/api/pulse/overview').kind, 'exact')
+})
+
+await check('三条路由都接入宿主准入校验，未通过时拒绝且不读数据', async () => {
+  // 这是安全边界：DSH 的 Web 服务监听 localhost，浏览器里任意网页都能发请求。
+  // 没有 requestRejection，恶意页面就能读走统计、用 POST 改配置。
+  // 这里把校验切成「拒绝」，三条路由都必须 403 且不返回任何数据。
+  const paths = ['/api/pulse/activity', '/api/pulse/overview', '/api/pulse/config']
+  const before = rejectionCalls
+
+  rejectionMode = 403
+  try {
+    for (const path of paths) {
+      const res = await call(routes.get(path), { url: `${path}?weeks=1` })
+      assert.equal(res.status, 403, `${path} 未拒绝未准入请求`)
+      assert.equal(res.json.ok, false, `${path} 拒绝时仍返回了数据`)
+      assert.equal(res.json.error, 'Forbidden')
+      // 拒绝响应里不能夹带任何统计字段 —— 哪怕一个也不该漏。
+      for (const leaked of ['days', 'sessions', 'tokens', 'heatmapEnabled', 'metric']) {
+        assert.equal(leaked in res.json, false, `${path} 的拒绝响应泄漏了 ${leaked}`)
+      }
+    }
+    assert.equal(rejectionCalls - before, 3, '三条路由应各调用一次准入校验')
+  } finally {
+    rejectionMode = undefined
+  }
+
+  // 放行后必须恢复正常（证明校验不是「一律拒绝」）。
+  const ok = await call(routes.get('/api/pulse/config'))
+  assert.equal(ok.status, 200)
+  assert.equal(ok.json.ok, true)
+})
+
+await check('准入校验抛错时按拒绝处理（失败关闭）', async () => {
+  // 安全边界的铁律：校验本身出问题时必须拒绝，不能因为异常而放行。
+  // 这里让 requestRejection 真的抛错（宿主内部故障、服务被替换等），
+  // 断言路由返回 403 而不是 200 —— 放行才是这里唯一不可接受的结果。
+  rejectionThrows = true
+  try {
+    const res = await call(routes.get('/api/pulse/overview'), { url: '/api/pulse/overview' })
+    assert.equal(res.status, 403, '校验抛错时放行了请求')
+    assert.equal(res.json.ok, false)
+    assert.equal('sessions' in res.json, false, '抛错路径泄漏了数据')
+  } finally {
+    rejectionThrows = false
+  }
 })
 
 console.log('\n[2] 配置读取')

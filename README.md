@@ -131,6 +131,10 @@ dsh plugin --profile web add dsh-pulse-overview
 插件读取本地会话文件的时间戳；在需要 Token 与模型数据时，**在本地**解压会话日志，
 只取出用量计数与模型名。不上传任何内容，不解析、不保存对话正文。
 
+插件的 HTTP 路由接入了宿主的准入校验（`connection.requestRejection`）：只有
+DSH 自己的前端能调用它们，浏览器里其他网页发来的请求会被拒绝。校验本身出错时
+按拒绝处理 —— 安全边界失败时关闭，而不是放行。
+
 ## 许可证
 
 MIT

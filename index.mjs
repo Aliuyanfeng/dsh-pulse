@@ -255,7 +255,32 @@ function registerRoutes(ctx) {
     })
   }
 
-  ctx.inject(['webServer'], (wsCtx) => {
+  ctx.inject(['webServer', 'connection'], (wsCtx) => {
+    // —— 准入校验 ——
+    //
+    // 三条路由都挂在这个插件自己起的 HTTP 路径上，而 DSH 的 Web 服务默认监听
+    // localhost —— 这意味着**浏览器里任意网页**都能向 127.0.0.1 发请求。没有准入
+    // 校验时，一个恶意页面就能读走你的活动统计，甚至用 POST 改掉插件配置。
+    //
+    // 宿主的 `connection.requestRejection(req)` 就是干这个的：它检查请求是否来自
+    // 受信任的 DSH 前端（cookie / Origin / Host 三重判断），返回 401/403 表示拒绝、
+    // undefined 表示放行。官方插件（如 open-in-app）的每个自定义路由都以它开头。
+    //
+    // 返回 true 表示「已经拒绝并结束了响应」，调用方直接 return 即可。
+    const rejected = (req, res) => {
+      let rejection
+      try {
+        rejection = wsCtx.connection.requestRejection(req)
+      } catch {
+        // 校验本身抛错时按「拒绝」处理：这是安全边界，失败必须关闭而不是放行。
+        rejection = 403
+      }
+      if (rejection === undefined) return false
+      res.writeHead(rejection, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: false, error: 'Forbidden' }))
+      return true
+    }
+
     // 活跃度数据。
     //
     // ?weeks 缺省 53（一年）；非法值回退默认，超范围夹取（见 normalizeWeeks）。
@@ -264,6 +289,8 @@ function registerRoutes(ctx) {
       kind: 'exact',
       path: '/api/pulse/activity',
       handler: async (req, res) => {
+        if (rejected(req, res)) return
+
         const send = (status, body) => {
           res.writeHead(status, { 'content-type': 'application/json' })
           res.end(JSON.stringify(body))
@@ -339,6 +366,8 @@ function registerRoutes(ctx) {
       kind: 'exact',
       path: '/api/pulse/overview',
       handler: async (req, res) => {
+        if (rejected(req, res)) return
+
         const send = (status, body) => {
           res.writeHead(status, { 'content-type': 'application/json' })
           res.end(JSON.stringify(body))
@@ -388,6 +417,8 @@ function registerRoutes(ctx) {
       kind: 'exact',
       path: '/api/pulse/config',
       handler: async (req, res) => {
+        if (rejected(req, res)) return
+
         const send = (status, body) => {
           res.writeHead(status, { 'content-type': 'application/json' })
           res.end(JSON.stringify(body))

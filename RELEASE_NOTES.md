@@ -77,6 +77,42 @@ Token / 消息 / 模型维度时**在本地解压**会话日志、只提取用�
 
 ## 版本历史
 
+### v0.3.4（2026-12-02）
+
+修复一个安全问题：三条 HTTP 路由缺少宿主准入校验。
+
+**问题**
+
+`awesome-dsh-plugin` 的维护者在收录审查时指出（并写进了公开条目描述）：
+插件调用了 `webServer.register`，但没有接入 `connection.requestRejection`，
+且 `engines.dsh` 未限定。
+
+这个判断是对的。DSH 的 Web 服务监听 localhost，而**浏览器里任意网页都能向
+localhost 发请求** —— 没有准入校验时，一个恶意页面就能：
+
+- 读走 `/api/pulse/activity` 与 `/api/pulse/overview` 的全部活动统计；
+- 用 `POST /api/pulse/config` 改掉插件配置（这是可写路由，风险更高）。
+
+**修复**
+
+- 三条路由的 handler 开头统一调用 `connection.requestRejection(req)`，
+  返回 401 / 403 时直接结束响应，不进入任何数据读取路径。
+- **失败关闭**：校验本身抛错时按 403 拒绝，而不是放行。安全边界出错必须关闭。
+- `ctx.inject` 的依赖从 `['webServer']` 改为 `['webServer', 'connection']`。
+- `package.json` 补 `engines.dsh: ">=0.2.3"`（`connection` 服务的引入版本）。
+
+**回归**
+
+新增两条断言，且都验证过「故意改坏代码时确实会失败」：
+
+- `三条路由都接入宿主准入校验，未通过时拒绝且不读数据` —— 逐条检查 403、
+  拒绝响应里不夹带任何统计字段（`days` / `sessions` / `tokens` / `heatmapEnabled`
+  / `metric`），并确认放行后能恢复正常（证明不是一律拒绝）。
+- `准入校验抛错时按拒绝处理（失败关闭）` —— 让 `requestRejection` 真的抛错，
+  断言返回 403 而不是 200。
+
+断言 256 → **258 项**。
+
 ### v0.3.3（2026-12-01）
 
 活动概览新增 **「今天」** 档，并设为默认。
