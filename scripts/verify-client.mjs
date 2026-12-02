@@ -1,4 +1,4 @@
-﻿// scripts/verify-client.mjs — 客户端装配行为自检（npm run verify，无浏览器）
+// scripts/verify-client.mjs — 客户端装配行为自检（npm run verify，无浏览器）
 //
 // 为什么不能只做源码字符串断言：`if (on) register(...)` 写成 `if (true)` 时，
 // 源码看起来完全正确，但开关就永久失效了 —— 那种 bug 只有「真的跑一遍 apply、
@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import { LEVEL_COUNT, bucketOf } from '../lib/activity.mjs'
 import { assertCount } from './lib/skip-report.mjs'
 
-const EXPECTED_ASSERTIONS = 29
+const EXPECTED_ASSERTIONS = 31
 
 let passed = 0
 const failures = []
@@ -556,6 +556,46 @@ await check('热力图用 CSS grid 手写（列数按周数动态生成）', () 
   assert.ok(source.includes('grid-auto-flow:column'))
   assert.ok(source.includes('gridTemplateColumns'))
   assert.ok(source.includes('minmax(0, 1fr)'))
+})
+
+await check('开关与分段控件用宿主的设计 token，不写字面颜色', () => {
+  // 三处硬约束，都是「看起来能用但和宿主不一致」的典型写法：
+  //   1. 滑块必须是 label-on-color（白），不是 label-primary ——
+  //      后者在浅色主题下是近黑色，滑块会变成一颗黑球，宿主任何开关都不是这样；
+  //   2. 轨道不描边：描边会让它在卡片底色上像输入框；
+  //   3. 分段控件按宿主实测值：radius-md + height 24（轨道 28 − 上下 padding 2×2）。
+  const toggle = source.slice(source.indexOf('.pulse-toggle input'), source.indexOf('.pulse-metric-row'))
+  assert.ok(toggle.includes('--dsw-alias-label-on-color'), '滑块没用 label-on-color')
+  assert.equal(/--dsw-alias-label-primary/.test(toggle), false, '滑块不该用 label-primary（浅色下是黑球）')
+  assert.equal(/border:\s*\.5px solid/.test(toggle), false, '开关轨道不该有描边')
+
+  // 分段控件：取从 `.pulse-switch{` 到 `.pulse-switch-btn{` 之间的那段规则，
+  // 只覆盖轨道本身。之前把区间取到 `.pulse-switch-btn:hover`，跨过了轨道定义，
+  // 结果「改回 radius-xs」这种破坏抓不到 —— 区间必须恰好圈住被断言的那条规则。
+  const segStart = source.indexOf('.pulse-switch{')
+  const segEnd = source.indexOf('.pulse-switch-btn{')
+  assert.ok(segStart >= 0 && segEnd > segStart, '找不到 .pulse-switch 轨道规则')
+  const seg = source.slice(segStart, segEnd)
+  assert.ok(seg.includes('--dsw-radius-md'), '分段控件没用宿主 radius-md')
+  assert.ok(seg.includes('--dsw-alias-interactive-bg-hover'), '分段控件轨道没用宿主的 interactive-bg-hover')
+  assert.ok(/height:24px/.test(source), '分段控件按钮高度应为 24（轨道 28 − 2×2 padding）')
+})
+
+await check('设置导航图标做 DOM 替换，且只改 svg 内容不动节点', () => {
+  // 宿主的 settings.section 槽位没有 icon 字段，导航图标由 navIcon(id) 硬编码，
+  // 第三方 section 一律回退成设置齿轮。只能 DOM 替换。
+  //
+  // 两条不能破的规则（换节点会丢宿主的 class/width/height，svg 退回 300×150
+  // 把导航栏撑坏）：
+  //   1. 只 setAttribute('viewBox') + 改 innerHTML，不 replaceChild / 不新建 svg；
+  //   2. 颜色用 currentColor，才能跟随主题与选中态、与兄弟栏目一致。
+  assert.ok(source.includes('paintNavIcon'), '缺少导航图标替换函数')
+  assert.ok(source.includes("setAttribute('viewBox', '0 0 16 16')"), '没有把 viewBox 收成 16 网格')
+  assert.ok(source.includes('svg.innerHTML'), '没有替换 svg 内容')
+  assert.equal(/replaceChild|outerHTML\s*=/.test(source), false, '不该替换 svg 节点本身（会丢宿主的尺寸与 class）')
+  assert.ok(source.includes('stroke="currentColor"'), '导航图标没用 currentColor')
+  assert.ok(source.includes('MutationObserver'), '没有观察 React 重建导航按钮')
+  assert.ok(source.includes('querySelectorAll'), '没有按 label 找导航按钮')
 })
 
 if (!assertCount('verify-client', passed, EXPECTED_ASSERTIONS)) process.exit(1)

@@ -122,7 +122,7 @@ Refresh the page and open a new session.
 
 ## Settings
 
-**Settings → Activity**:
+**Settings → Activity** (its nav item shows a bar-chart glyph, not the settings gear):
 
 - **Show the activity overview** — on by default
 - **Show the session heat map** — on by default
@@ -130,6 +130,12 @@ Refresh the page and open a new session.
 
 The two switches are independent; either card can be turned off alone. Turning one
 off does no computation and frees the space. Changes apply immediately, no restart.
+
+The switches and the segmented control use the host's own design tokens and
+dimensions (a 36 × 20 switch, a 28-high segmented track), so this section looks like
+the same family as every other settings section:
+
+![Settings: switches and default-metric segmented control (light / dark)](./screenshots/settings-preview.png)
 
 ## Privacy
 

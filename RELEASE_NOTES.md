@@ -77,6 +77,63 @@ Token / 消息 / 模型维度时**在本地解压**会话日志、只提取用�
 
 ## 版本历史
 
+### v0.3.6（2026-12-02）
+
+设置页三处视觉修正：导航图标、开关、分段控件。
+
+**导航图标不再是设置齿轮**
+
+宿主的 `settings.section` 槽位选项只有 `id` / `order` / `label`，**没有 `icon`**
+（见 `dsh-client-ui-settings` 的 `slots.d.ts`）。左侧导航的图标由 `SettingsRoot`
+里的 `navIcon(id)` 硬编码，未知 id 一律回退成设置齿轮 —— 所以第三方栏目和我们
+自己的设置项撞脸，两个齿轮挨在一起。
+
+改成一张**柱状图**（三根柱子坐在基线上），与插件本体同源：概览卡底部是 24 小时
+直方图，下方是 371 格热力图，都是「按时间统计活跃度」这一件事。
+
+实现只能走 DOM 替换，两条不能破的规则：
+
+1. **只改 `<svg>` 的内容与 `viewBox`，不换节点**。换节点会丢掉宿主的
+   `className`（`flex:none`）、`width`/`height`（16）与 `aria-hidden`；
+   svg 一旦失去宽高会退回 300×150，直接把导航栏撑坏。
+2. **颜色用 `currentColor`**，与兄弟栏目一致 —— 自动跟随主题、选中态与禁用态。
+
+按钮上没有 section id 属性，只能按 `label` 文本认（8 种语言的词典现取）。
+`MutationObserver` 负责在 React 重建导航按钮后重画。
+
+**开关：滑块不再是黑球**
+
+原来的滑块用 `--dsw-alias-label-primary`，在浅色主题下那是近黑色 —— 滑块是一颗
+黑球，宿主任何开关都不是这样。三处对齐宿主：
+
+- 滑块恒为白（`--dsw-alias-label-on-color`），开态靠品牌蓝轨道 + lv1 阴影拉开层次；
+- 关态轨道用 `--dsw-alias-interactive-bg-active`（中性灰），**去掉描边** ——
+  描边会让它在卡片底色上看起来像输入框；
+- 尺寸 36 × 20，滑块 16、内边距 2。
+
+**分段控件按宿主实测值重做**
+
+从宿主 `dsh-experimental-client-ui-forge` 的 `.segmented` 抄来真实值：
+
+```css
+height: 28px; padding: 2px; gap: 2px;
+border-radius: var(--dsw-radius-md);
+background: var(--dsw-alias-interactive-bg-hover);
+```
+
+按钮高 24（28 − 2×2），圆角 `radius-md − 2px`，选中项用
+`--dsw-specific-input-major` 浮起。此前用的是 `radius-xs` + 20 高，比宿主紧一圈。
+
+**回归**
+
+新增两条断言（259 → **261 项**）：一条锁住开关/分段控件的 token 与尺寸，
+一条锁住导航图标「只改内容不改节点 + currentColor + MutationObserver」。
+
+两条都做了判别力对照：逐个改坏（滑块换回 `label-primary`、轨道换回 `radius-xs`、
+轨道去 token、图标换固定色、图标改替换节点、开关加描边）共 6 个变体，
+**全部被断言抓到**。其中 `radius-xs` 那个变体最初漏网 —— 断言的切片区间跨过了
+轨道规则，修正区间后才真正生效。
+
 ### v0.3.5（2026-12-02）
 
 修复 v0.3.4 引入的兼容性回归：DSH 0.2.2-rc.5 的用户被判定为不兼容。

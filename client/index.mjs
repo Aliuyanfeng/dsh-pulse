@@ -98,13 +98,17 @@ window.__ModuleLoader__.load({
 .pulse-head-right{display:flex;align-items:center;gap:10px;flex:none}
 .pulse-total{font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;font-variant-numeric:tabular-nums}
 
-/* 指标切换：宿主的 segmented 观感 —— 一条极浅的轨道，选中项用面板底色浮起。
-   不用边框、不用阴影，靠底色差与字重区分，这是宿主 toggle 组件的做法。 */
-.pulse-switch{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-interactive-bg-hover)}
-.pulse-switch-btn{appearance:none;-webkit-appearance:none;box-sizing:border-box;margin:0;padding:0 8px;height:20px;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11px;line-height:20px;font-weight:400;cursor:pointer;white-space:nowrap;transition:color var(--ds-transition-duration-fast,100ms) ease,background-color var(--ds-transition-duration-fast,100ms) ease}
+/* 分段控件（指标切换 / 默认指标）：照抄宿主自己的 segmented。
+   实测自宿主 dsh-experimental-client-ui-forge 的 .segmented：
+     height:28px; padding:2px; gap:2px;
+     border-radius:var(--dsw-radius-md); background:var(--dsw-alias-interactive-bg-hover)
+   选中项用 --dsw-specific-input-major（面板底色）浮起 + lv1 阴影，
+   与宿主的「浅轨道 + 浮起选中块」一致；不用边框、不用字色反转。 */
+.pulse-switch{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
+.pulse-switch-btn{appearance:none;-webkit-appearance:none;box-sizing:border-box;margin:0;padding:0 10px;height:24px;border:0;border-radius:calc(var(--dsw-radius-md) - 2px);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:24px;font-weight:400;cursor:pointer;white-space:nowrap;transition:color var(--ds-transition-duration-fast,100ms) ease,background-color var(--ds-transition-duration-fast,100ms) ease}
 .pulse-switch-btn:hover{color:var(--dsw-alias-label-secondary)}
 .pulse-switch-btn[data-on="1"]{background:var(--dsw-specific-input-major,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:var(--dsw-shadow-lv1)}
-.pulse-switch-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
+.pulse-switch-btn:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-alias-state-business-primary);outline-offset:1px}
 
 /* 网格：列数按周数动态生成（gridTemplateColumns 由组件写行内样式）。
    格子用 aspect-ratio 保持正方形，间距 3px —— 与 Qoder / GitHub 的密度一致，
@@ -196,10 +200,17 @@ window.__ModuleLoader__.load({
 .pulse-switch-label{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
 .pulse-switch-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .pulse-toggle{display:inline-flex;flex:none;align-items:center;cursor:pointer}
-.pulse-toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:36px;height:20px;margin:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:color-mix(in srgb, var(--dsw-alias-label-secondary) 22%, transparent);position:relative;cursor:pointer;transition:background-color var(--ds-transition-duration-fast,100ms) ease,border-color var(--ds-transition-duration-fast,100ms) ease}
-.pulse-toggle input[type="checkbox"]::after{content:"";position:absolute;top:1.5px;left:1.5px;box-sizing:border-box;width:16px;height:16px;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:var(--dsw-alias-label-primary);transition:transform var(--ds-transition-duration-fast,100ms) ease}
-.pulse-toggle input[type="checkbox"]:checked{background:var(--dsw-static-deepseek-500);border-color:var(--dsw-static-deepseek-500)}
-.pulse-toggle input[type="checkbox"]:checked::after{transform:translateX(16px);border-color:transparent}
+/* 开关：36×20 轨道（宿主 plugin-manager 的注释明确写着 "the 36px switch"）。
+   三条与宿主对齐的规则：
+     1. 滑块恒为白（--dsw-alias-label-on-color），不是 label-primary ——
+        后者在浅色主题下是近黑色，滑块会变成一个黑球，宿主任何开关都不是这样；
+     2. 关：轨道走 interactive-bg-active（中性灰），没有描边 ——
+        描边会让它在卡片底色上显得像输入框；
+     3. 开：轨道走品牌蓝，滑块仍是白，靠 lv1 阴影与轨道拉开层次。 */
+.pulse-toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:36px;height:20px;margin:0;border:0;border-radius:999px;background:var(--dsw-alias-interactive-bg-active);position:relative;cursor:pointer;transition:background-color var(--ds-transition-duration-fast,100ms) ease}
+.pulse-toggle input[type="checkbox"]::after{content:"";position:absolute;top:2px;left:2px;box-sizing:border-box;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-on-color);box-shadow:var(--dsw-shadow-lv1);transition:transform var(--ds-transition-duration-fast,100ms) ease}
+.pulse-toggle input[type="checkbox"]:checked{background:var(--dsw-static-deepseek-500)}
+.pulse-toggle input[type="checkbox"]:checked::after{transform:translateX(16px)}
 .pulse-toggle input[type="checkbox"]:disabled{opacity:.5;cursor:default}
 .pulse-metric-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:10px;border-top:.5px solid var(--dsw-alias-border-l1)}
 .pulse-metric-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
@@ -1602,6 +1613,76 @@ window.__ModuleLoader__.load({
       void controller.refresh()
 
       const navT = ctx.locale.bind(NS)
+
+      // —— 设置面板左侧导航项的图标 ——
+      //
+      // 宿主的 `settings.section` 槽位选项只有 id / order / label，**没有 icon**
+      // （见 dsh-client-ui-settings 的 slots.d.ts）。导航图标由 SettingsRoot 里的
+      // `navIcon(id)` 硬编码，未知 id 一律回退到设置齿轮 —— 所以第三方 section
+      // 永远显示齿轮，和我们自己的设置项撞脸。
+      //
+      // 唯一可行的路径是 DOM 替换，三个约束（照 dsh-plugin-icon 技能的结论）：
+      //   1. 只改 <svg> 的内容与 viewBox，不换节点 —— 换节点会丢掉宿主的
+      //      className（flex:none）、width/height（16）与 aria-hidden；
+      //      svg 一旦失去宽高会退回 300×150，把导航栏撑坏。
+      //   2. 宿主 svg 上有 fill="none" 与 stroke-width="1.3"，会向下继承，
+      //      所以每条 path 都写全 fill / stroke / stroke-width。
+      //   3. 颜色用 currentColor，与兄弟栏目一致 —— 自动跟随主题与选中态。
+      //
+      // 按钮上没有 section id 属性，只能按 label 文本认；中英日等语言都要认，
+      // 所以用词典现取，而不是写死字符串。
+      const NAV_ICON_HTML =
+        '<path d="M2 13.5h12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>'
+        + '<path d="M4 13.5V7.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>'
+        + '<path d="M8 13.5V2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>'
+        + '<path d="M12 13.5V5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>'
+
+      // 我们自己插过的 svg 打标记，避免重复替换与误伤。
+      const NAV_DONE = 'data-pulse-nav-icon'
+
+      const paintNavIcon = () => {
+        // 复用 hasDom()：它已经覆盖了「document 存在且是可操作的 DOM」。
+        // 离线渲染测试的 document 桩没有 querySelectorAll，缺它就当
+        // 「没有导航栏可画」直接返回 —— 那不是真实宿主环境。
+        if (!hasDom() || typeof document.querySelectorAll !== 'function') return
+        const label = navT('nav.label')
+        if (!label) return
+        const buttons = document.querySelectorAll('button')
+        for (const button of buttons) {
+          // 按 label 文本认按钮：文本内容必须完全等于我们的栏目标题。
+          const span = button.querySelector('span')
+          if (!span || span.textContent.trim() !== label.trim()) continue
+          const svg = button.querySelector('svg')
+          if (!svg) continue
+          if (svg.getAttribute(NAV_DONE) === '1') continue
+          // 只动内容和 viewBox，保留宿主给的 width/height/class/aria-hidden。
+          svg.setAttribute('viewBox', '0 0 16 16')
+          svg.innerHTML = NAV_ICON_HTML
+          svg.setAttribute(NAV_DONE, '1')
+        }
+      }
+
+      if (hasDom() && typeof MutationObserver === 'function') {
+        ctx.effect(() => {
+          paintNavIcon()
+          // React 会重建导航按钮（切换分区、重开面板），重建后标记消失，
+          // 观察器负责再画一次。节流到下一帧，避免连续变更时反复查询 DOM。
+          let queued = false
+          const schedule = () => {
+            if (queued) return
+            queued = true
+            const run = () => {
+              queued = false
+              paintNavIcon()
+            }
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run)
+            else setTimeout(run, 16)
+          }
+          const observer = new MutationObserver(schedule)
+          observer.observe(document.body, { childList: true, subtree: true })
+          return () => observer.disconnect()
+        }, 'dsh-pulse: settings nav icon')
+      }
 
       // —— 会话欢迎页的活动概览 ——
       //
