@@ -77,6 +77,64 @@ Token / 消息 / 模型维度时**在本地解压**会话日志、只提取用�
 
 ## 版本历史
 
+### v0.3.5（2026-12-02）
+
+修复 v0.3.4 引入的兼容性回归：DSH 0.2.2-rc.5 的用户被判定为不兼容。
+
+**问题**
+
+v0.3.4 为了让收录方移除一句提示，加了 `engines.dsh: ">=0.2.3"`。这个数字抄自
+维护者的评论，没有核实它对实际版本意味着什么：
+
+```
+0.2.2-rc.5  <  0.2.2  <  0.2.3
+```
+
+于是所有 0.2.2-rc.5 的用户都会看到「与 DSH 0.2.2-rc.5 不兼容（要求 engines.dsh
+>=0.2.3）」。这是我的错。
+
+**为什么这个字段本来就不该加**
+
+两条独立的理由：
+
+1. **DSH 宿主根本不读 `engines`。** 兼容性判定（`evaluatePluginCompatibility`）
+   只读 `peerDependencies`；搜遍 `plugin-manager` 与 `app-boot` 的源码没有任何
+   `engines` 读取。所以这个字段对宿主毫无作用。
+2. **dsh-market 会读它，而且对它最严格。** `discovery-compatibility.ts` 里
+   `engines.dsh` 一旦存在就**取代** peer 判定，且 `declarationResult` 对
+   `kind !== 'peer'` 不做任何宽松处理 —— 只有 peer 才有「宽松上界」的余地。
+   写一个偏高的下限就会实打实挡住本可以用的人。
+
+**修复**
+
+- 移除 `engines`。
+- 改为 `peerDependencies`，范围覆盖已实测的宿主版本：
+
+  ```json
+  "@deepseek-ai/dsh-client-connection": ">=0.2.2-rc.5 <0.3.0-0",
+  "@deepseek-ai/dsh-host-webserver": ">=0.2.2-rc.5 <0.3.0-0"
+  ```
+
+**验证过的事**
+
+`connection.requestRejection` 在 0.2.2-rc.5 里确实存在（从本机 `app.asar` 里
+提取 `@deepseek-ai/dsh-client-connection` 的 `lib/index.js` 确认）：
+
+```js
+requestRejection(request) {
+  const admission = this.admit(request)
+  return 'rejection' in admission ? admission.rejection : void 0
+}
+```
+
+所以 v0.3.4 的准入校验修复本身是有效的，只是不需要那个版本下限。
+
+**回归**
+
+新增断言 `兼容性声明用 peerDependencies，不用 engines.dsh`，检查三件事：
+没有 `engines` 字段、两个 peer 都在、且每个范围的下限恰为 `0.2.2-rc.5`。
+已验证判别力：把 manifest 改回旧写法时该断言确实失败。断言 258 → **259 项**。
+
 ### v0.3.4（2026-12-02）
 
 修复一个安全问题：三条 HTTP 路由缺少宿主准入校验。

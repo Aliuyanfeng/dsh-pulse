@@ -1,6 +1,6 @@
 {
   "name": "dsh-pulse-overview",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "为 DeepSeek Harness 的会话欢迎页添加活动概览与最近一年的会话 / Token 活跃度热力图。",
   "icon": "./assets/icon.svg",
   "keywords": [
@@ -29,8 +29,9 @@
     "verify:render": "node scripts/verify-render.mjs"
   },
   "license": "MIT",
-  "engines": {
-    "dsh": ">=0.2.3"
+  "peerDependencies": {
+    "@deepseek-ai/dsh-client-connection": ">=0.2.2-rc.5 <0.3.0-0",
+    "@deepseek-ai/dsh-host-webserver": ">=0.2.2-rc.5 <0.3.0-0"
   },
   "repository": {
     "type": "git",

@@ -1,4 +1,4 @@
-// scripts/verify-config.mjs — 配置层与清单契约自检（npm run verify）
+﻿// scripts/verify-config.mjs — 配置层与清单契约自检（npm run verify）
 //
 // 覆盖：
 //   - lib/config.mjs 的默认值、migrateConfig（磁盘脏数据回退）、
@@ -15,7 +15,7 @@ import { assertCount } from './lib/skip-report.mjs'
 // 基线运行应跑出的断言数。跑完时校验，防止「脚本加/删用例」与文档口径悄悄脱节。
 // 本脚本只读仓库内的文件与纯函数，不依赖浏览器 / DSH / 平台能力，
 // 所以 `--strict` 对它是空操作（事实描述，不是缺陷）。
-const EXPECTED_ASSERTIONS = 28
+const EXPECTED_ASSERTIONS = 29
 
 let passed = 0
 const failures = []
@@ -177,6 +177,34 @@ check('包名与版本', () => {
   // 版本号只断言形状，不钉死具体值 —— 钉死会让每次发版都得改测试，
   // 而「版本号是不是 semver」才是真正值得守的约束（npm 拒绝非法版本号）。
   assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
+})
+
+check('兼容性声明用 peerDependencies，不用 engines.dsh', () => {
+  // 0.3.4 曾经加过 `engines: { dsh: ">=0.2.3" }`，结果 DSH 0.2.2-rc.5 的用户被
+  // dsh-market 判定为不兼容。两条独立的理由说明它是错的：
+  //
+  //   1. DSH 宿主**根本不读** engines（evaluatePluginCompatibility 只看
+  //      peerDependencies），所以 engines 对宿主没有任何作用；
+  //   2. dsh-market 会读 engines.dsh，而且对它**不做任何宽松处理**
+  //      （declarationResult 里 `kind !== 'peer'` 直接返回结果）——
+  //      写一个偏高的下限就会实打实挡住本可以用的人。
+  //
+  // 正确的写法是 peerDependencies，范围要覆盖当前宿主版本。
+  assert.equal(Object.hasOwn(pkg, 'engines'), false, '不该有 engines 字段：宿主不读它，dsh-market 却会据此拒绝')
+  const peers = pkg.peerDependencies
+  assert.ok(peers && typeof peers === 'object', '缺少 peerDependencies')
+
+  // 我们真的用了 connection.requestRejection 与 webServer.register，
+  // 所以要声明这两个宿主包，且范围必须覆盖 0.2.2-rc.5（本插件验证过的版本）。
+  for (const name of ['@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-host-webserver']) {
+    assert.ok(peers[name], `缺少 peer: ${name}`)
+    const range = peers[name]
+    assert.ok(range.includes('0.2.2-rc.5'), `${name} 的范围没覆盖 0.2.2-rc.5：${range}`)
+    // 范围不能以 0.2.3 之类更高的下限开头 —— 那正是之前的错误。
+    const lower = /^>=([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)/.exec(range)
+    assert.ok(lower, `${name} 的范围应以 >= 开头：${range}`)
+    assert.equal(lower[1], '0.2.2-rc.5', `${name} 的下限应恰为验证过的 0.2.2-rc.5，实际 ${lower[1]}`)
+  }
 })
 
 check('入口是 index.mjs（ESM）', () => {
