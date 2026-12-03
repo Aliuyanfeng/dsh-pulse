@@ -77,6 +77,75 @@ Token / 消息 / 模型维度时**在本地解压**会话日志、只提取用�
 
 ## 版本历史
 
+### v0.3.11（2026-12-03）
+
+开关改为复刻宿主真正的 Switch 组件 —— 之前一直在仿一个不存在的东西。
+
+**根因：宿主用的是 `button[role=switch]`，不是 `input[type=checkbox]`**
+
+用户提供了宿主实际渲染的 DOM：
+
+```html
+<button type="button" role="switch" aria-checked="true"
+        aria-label="启用个性化设置" class="_switch_1ik0f_5">
+  <span class="_thumb_1ik0f_33"></span>
+</button>
+```
+
+我从 `dsh-web-frontend` 的 dist 里挖出了它的组件源码与权威 CSS：
+
+```js
+function Switch({ checked, onChange, label, disabled = false, title, className }) {
+  return jsx('button', {
+    type: 'button', role: 'switch', 'aria-checked': checked,
+    'aria-label': label, title, disabled,
+    className: cx(styles.switch, className),
+    onClick: () => { onChange(!checked) },
+    children: jsx('span', { className: styles.thumb })
+  })
+}
+```
+
+```css
+.switch { width:36px; height:20px; padding:2px; border:0;
+          border-radius:999px; background:var(--dsw-alias-border-l3) }
+.switch[aria-checked=true] { background:var(--dsw-alias-brand-primary) }
+.switch:disabled { opacity:.5 }
+.thumb  { width:16px; height:16px; border-radius:50%;
+          background:var(--dsw-alias-label-primary-foreground);
+          transition:transform .12s ease }
+.switch[aria-checked=false] .thumb { background:var(--dsw-alias-switch-thumb) }
+.switch[aria-checked=true]  .thumb { transform:translate(16px) }
+```
+
+**我前面几版错在哪**
+
+| 版本 | 做法 | 为什么错 |
+| --- | --- | --- |
+| 0.3.6–0.3.9 | 自绘 `input[type=checkbox]` + `appearance:none` | 形状能仿，但宿主的状态挂在 `[aria-checked]` 上，不是 `:checked` |
+| 0.3.10 | 照 dsh-soul 的降级路径 | dsh-soul 优先用 `ui.Switch`，**取不到时才**降级到 input；我照抄了它的降级分支 |
+
+关键数值差异（我之前的假设 vs 宿主真值）：
+
+| 项 | 我假设 | 宿主真值 |
+| --- | --- | --- |
+| 内边距 | 1.5px | **2px** |
+| 轨道描边 | .5px border-l2 | **无（border:0）** |
+| 关态轨道 | color-mix 22% | **border-l3** |
+| 圆点关态 | label-primary | **switch-thumb** |
+| 圆点开态 | bg-base | **label-primary-foreground** |
+| 过渡 | .15s | **.12s** |
+
+**回归**
+
+断言重写为钉住宿主真值：结构必须是 `button[role=switch]` + `span.thumb`，
+**不允许**出现 `type:'checkbox'`；样式逐条比对上面那六项。
+
+判别力对照 8 个变体（改回 input、去掉 role、padding 改 1.5、加描边、关态改
+color-mix、thumb 改 14px、位移改 14、关态 thumb 改 label-primary）**全部被抓到**。
+
+断言 272 → **274 项**。
+
 ### v0.3.10（2026-12-03）
 
 开关结构与 dsh-soul「启用个性化设置」完全对齐，去掉多余的一层包装。
