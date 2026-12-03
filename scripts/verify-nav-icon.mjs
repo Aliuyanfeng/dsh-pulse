@@ -154,9 +154,46 @@ async function main() {
   const ok = changed && isBarChart && marked
     && navItems[0].svg.innerHTML === GEAR_SVG
     && navItems[2].svg.innerHTML === GEAR_SVG
+
+  // —— 第二条路径：设置面板挂载时主动重画 ——
+  //
+  // 这是运行时真正依赖的路径。`apply()` 里那次 paintNavIcon 跑在插件启动时，
+  // 那时设置面板还没打开、导航按钮不存在，什么都画不到。真正的触发点是
+  // PulseSettings 的 useEffect 调 props.repaintNavIcon。
+  //
+  // 上面那段已经证明「替换逻辑本身有效」，这里要证明的是「这个能力确实
+  // 通过 inject 传进了设置面板」—— 两者缺一，图标都不会换。
+  const settingsReg = registered.find((r) => r.spec && r.spec.name === 'settings.section')
+  let propWired = false
+  let propWorks = false
+  if (settingsReg && typeof settingsReg.spec.inject === 'function') {
+    // 先把 svg 还原成齿轮，模拟「React 重建了导航按钮、标记丢失」
+    for (const item of navItems) {
+      item.svg.innerHTML = GEAR_SVG
+      item.svg.setAttribute('data-pulse-nav-icon', '0')
+    }
+    const props = settingsReg.spec.inject()
+    propWired = typeof props.repaintNavIcon === 'function'
+    if (propWired) {
+      props.repaintNavIcon()
+      propWorks = navItems[1].svg.innerHTML !== GEAR_SVG
+    }
+  }
+
   console.log('')
-  console.log(ok ? '✓ 导航图标替换有效，且不误伤邻居' : '✗ 失败')
-  process.exit(ok ? 0 : 1)
+  console.log('设置面板挂载时主动重画:')
+  console.log('  inject 暴露 repaintNavIcon:', propWired ? '✓' : '✗ 没传进去')
+  console.log('  调用后图标被重画:', propWorks ? '✓' : '✗')
+
+  const ok2 = propWired && propWorks
+  console.log('')
+  const passed = [ok, ok2].filter(Boolean).length
+  if (ok && ok2) {
+    console.log(`\n全部通过：${passed} 项检查`)
+    process.exit(0)
+  }
+  console.log(`\n失败 ${2 - passed} 项`)
+  process.exit(1)
 }
 
 main()
