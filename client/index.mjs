@@ -195,29 +195,28 @@ window.__ModuleLoader__.load({
 .pulse-section-title{font-size:15px;line-height:24px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .pulse-version{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
 .pulse-card{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill)}
-.pulse-switch-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.pulse-switch-row{display:flex;align-items:center;justify-content:space-between;gap:24px}
 .pulse-switch-text{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pulse-switch-label{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
 .pulse-switch-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-.pulse-toggle{display:inline-flex;flex:none;align-items:center;cursor:pointer}
-/* 开关：与宿主设置页里「个性化」那套完全同规格。
-   规格来自 dsh-soul 的实现（它已与宿主对齐并长期使用），逐字对齐：
-     · 36×20 轨道，圆点 16、内边距 1.5px ⇒ 打开时右移 16px 正好贴右边缘；
-     · 轨道有 .5px border-l2 描边 —— 之前我以为描边像输入框而删掉，是错的；
-     · 关态轨道 color-mix(label-secondary 22%)，不是纯 token；
-     · 圆点关态 label-primary、开态 bg-base（两种主题下都与轨道形成对比）；
+/* 开关：与 dsh-soul 的「启用个性化设置」逐字一致（它已与宿主对齐）。
+   结构与样式都是照搬，不再自己推算：
+     · input 直接是 flex 行的子项（没有额外 label 包装）—— 多一层
+       inline-flex 会引入行盒高度，实测让轨道从 20px 变成 21.3px；
+     · 36×20 轨道、圆点 16、内边距 1.5px ⇒ 打开时右移 16px 正好贴边；
+     · 轨道 .5px border-l2 描边，关态 color-mix(label-secondary 22%)；
+     · 圆点关态 label-primary、开态 bg-base；
      · 过渡 .15s ease，reduced-motion 下关闭。
-   只重绘原生 input[type=checkbox]，不改 JSX —— 无障碍语义（键盘 / 读屏 /
-   表单序列化）全部照旧，一处 CSS 覆盖所有开关。 */
-.pulse-toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:36px;height:20px;margin:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:color-mix(in srgb, var(--dsw-alias-label-secondary) 22%, transparent);position:relative;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
-.pulse-toggle input[type="checkbox"]::after{content:"";position:absolute;top:1.5px;left:1.5px;box-sizing:border-box;width:16px;height:16px;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:var(--dsw-alias-label-primary);transition:transform .15s ease}
-.pulse-toggle input[type="checkbox"]:checked{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
-.pulse-toggle input[type="checkbox"]:checked::after{transform:translateX(16px);background:var(--dsw-alias-bg-base)}
-.pulse-toggle input[type="checkbox"]:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.pulse-toggle input[type="checkbox"]:disabled{opacity:.4;cursor:default}
+   只重绘原生 input[type=checkbox]，无障碍语义（键盘 / 读屏 / 表单序列化）不变。 */
+.pulse-toggle{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:36px;height:20px;margin:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:color-mix(in srgb, var(--dsw-alias-label-secondary) 22%, transparent);position:relative;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
+.pulse-toggle::after{content:"";position:absolute;top:1.5px;left:1.5px;box-sizing:border-box;width:16px;height:16px;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:var(--dsw-alias-label-primary);transition:transform .15s ease}
+.pulse-toggle:checked{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
+.pulse-toggle:checked::after{transform:translateX(16px);background:var(--dsw-alias-bg-base)}
+.pulse-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.pulse-toggle:disabled{opacity:.4;cursor:default}
 .pulse-metric-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:10px;border-top:.5px solid var(--dsw-alias-border-l1)}
 .pulse-metric-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-@media (prefers-reduced-motion:reduce){.pulse-cell,.pulse-panel,.pulse-switch-btn,.pulse-progress-fill,.pulse-ov-spark-bar{transition:none}.pulse-toggle input[type="checkbox"],.pulse-toggle input[type="checkbox"]::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.pulse-cell,.pulse-panel,.pulse-switch-btn,.pulse-progress-fill,.pulse-ov-spark-bar{transition:none}.pulse-toggle,.pulse-toggle::after{transition:none}}
 `.trim()
 
     // 样式只插一次。宿主有 document 才插 —— 纯 Node 的校验脚本里没有 document，
@@ -1593,22 +1592,22 @@ window.__ModuleLoader__.load({
             e('div', { className: 'pulse-switch-text' },
               e('div', { className: 'pulse-switch-label' }, t('switch.label')),
               e('div', { className: 'pulse-switch-hint' }, t('switch.hint'))),
-            e('label', { className: 'pulse-toggle' },
-              e('input', {
-                type: 'checkbox',
-                checked,
-                onChange: onToggle
-              }))),
+            e('input', {
+              type: 'checkbox',
+              className: 'pulse-toggle',
+              checked,
+              onChange: onToggle
+            })),
           e('div', { className: 'pulse-switch-row' },
             e('div', { className: 'pulse-switch-text' },
               e('div', { className: 'pulse-switch-label' }, t('overview.switch.label')),
               e('div', { className: 'pulse-switch-hint' }, t('overview.switch.hint'))),
-            e('label', { className: 'pulse-toggle' },
-              e('input', {
-                type: 'checkbox',
-                checked: overviewChecked,
-                onChange: onOverviewToggle
-              }))),
+            e('input', {
+              type: 'checkbox',
+              className: 'pulse-toggle',
+              checked: overviewChecked,
+              onChange: onOverviewToggle
+            })),
           e('div', { className: 'pulse-metric-row' },
             e('div', { className: 'pulse-switch-text' },
               e('div', { className: 'pulse-switch-label' }, t('metric.label')),

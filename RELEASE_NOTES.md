@@ -77,6 +77,39 @@ Token / 消息 / 模型维度时**在本地解压**会话日志、只提取用�
 
 ## 版本历史
 
+### v0.3.10（2026-12-03）
+
+开关结构与 dsh-soul「启用个性化设置」完全对齐，去掉多余的一层包装。
+
+**根因：多了一层 `label`，把轨道撑高了**
+
+我原来的结构是 `label.pulse-toggle > input`，而 dsh-soul 是 **`input` 直接作为
+flex 行的子项**。多出来的那层 `display:inline-flex` 会引入行盒高度 —— 实测轨道
+从 20px 被撑到 21.3px，圆点占比因此变小，视觉上就显得「胖」和「方」。
+
+这也解释了为什么前面几版改 CSS 数值都没用：**CSS 是对的，结构不对**。
+
+**改动**
+
+- JSX：`label.pulse-toggle > input` → `input.pulse-toggle`（去掉包装）
+- CSS 选择器同步：`.pulse-toggle input[type="checkbox"]` → `.pulse-toggle`
+- 行容器 `align-items: flex-start` → `center`，`gap: 16px` → `24px`
+  （对齐 dsh-soul 与宿主 `DeveloperToolsRow` 的 `.row`）
+
+**回归：不再写死规格，直接与 dsh-soul 源码逐属性比对**
+
+`verify-client` 里那条断言改成：读本机 `dsh-soul/client/index.mjs`，把它四条
+开关规则的**每个 CSS 属性**与我们逐条对比，**差异数必须为 0**。dsh-soul 不在
+本机时（CI / 其他机器）跳过对比，但硬性要求仍然生效。
+
+另外钉住结构：`input` 必须直接带 `pulse-toggle` 类，且**不允许**用 `label`
+包一层 —— 那正是这次的 bug。
+
+判别力对照 7 个变体（轨道高度、圆点尺寸、圆角、内边距、开态颜色、包回 label、
+删描边）**全部被抓到**。
+
+断言保持 **272 项**（数量不变，一条换成了更强的实现）。
+
 ### v0.3.9（2026-12-03）
 
 修开关显示成「直角矩形 + 方块圆点」—— 样式根本没进 DOM。

@@ -55,7 +55,8 @@ check('轨道是 999px 圆角（胶囊）', () => {
 })
 
 check('圆点是 50% 圆角（不是方块）', () => {
-  const m = src.match(/\.pulse-toggle input\[type="checkbox"\]::after\{[^}]*border-radius:([^;}]+)/)
+  // input 现在直接是 flex 行的子项，类名就在 input 上（不再有 .pulse-toggle input 这一层）。
+  const m = src.match(/\.pulse-toggle::after\{[^}]*border-radius:([^;}]+)/)
   assert(m, '找不到圆点规则')
   assert(m[1].trim() === '50%', `圆点圆角应为 50%，实际 ${m[1]}`)
 })

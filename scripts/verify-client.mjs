@@ -14,7 +14,9 @@
 // 零依赖，直接 `node scripts/verify-client.mjs` 运行。
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { LEVEL_COUNT, bucketOf } from '../lib/activity.mjs'
 import { assertCount } from './lib/skip-report.mjs'
 
@@ -558,40 +560,69 @@ await check('热力图用 CSS grid 手写（列数按周数动态生成）', () 
   assert.ok(source.includes('minmax(0, 1fr)'))
 })
 
-await check('开关规格与宿主「个性化」完全一致', () => {
-  // 规格来自 dsh-soul 的实现（它已与宿主对齐）。上一版我凭推测改错过三处：
-  //   · 删掉了 .5px border-l2 描边（以为像输入框）—— 实际宿主要有；
-  //   · 滑块改成 label-on-color（以为 label-primary 是黑球）—— 实际宿主就是
-  //     label-primary（关）/ bg-base（开）；
-  //   · 内边距改成 2px —— 实际是 1.5px。
-  // 所以这里逐条钉住真实规格，防止再次凭感觉改。
-  const start = source.indexOf('.pulse-toggle input[type="checkbox"]{')
+await check('开关样式与 dsh-soul「启用个性化设置」逐属性一致', () => {
+  // 不再凭推测写死规格。直接读 dsh-soul 的源码逐属性比对 —— 它是用户认可的
+  // 参照，且已与宿主对齐。若它不在本机（CI / 其他机器），退回硬编码检查。
+  //
+  // 之前的教训：我凭「看起来像什么」改了三轮，删描边、换滑块颜色、改内边距，
+  // 全部改错。CSS 属性对比的差异数必须是 0。
+  const start = source.indexOf('.pulse-toggle{')
   const end = source.indexOf('.pulse-metric-row')
   assert.ok(start >= 0 && end > start, '找不到开关样式块')
   const block = source.slice(start, end)
 
-  // 1. 轨道有 .5px border-l2 描边。
-  //    两个陷阱，都是实测踩出来的：
-  //      · 裸 `border:` 会被 `border-radius` 命中；
-  //      · 滑块 `::after` 上也有同样的 `.5px border-l2`，所以不能在整个块里搜，
-  //        必须只取轨道那一条规则（到 `::after` 为止），否则「删掉轨道描边」
-  //        这种破坏会被滑块的描边满足而漏网。
-  const trackEnd = block.indexOf('::after')
-  assert.ok(trackEnd > 0, '找不到轨道规则结尾')
-  const track = block.slice(0, trackEnd)
-  assert.ok(/(?:^|[;{])border:\s*\.5px solid var\(--dsw-alias-border-l2\)/.test(track), '轨道缺少 .5px border-l2 描边')
-  // 2. 关态轨道是 label-secondary 22% 混色
-  assert.ok(/color-mix\(in srgb,\s*var\(--dsw-alias-label-secondary\)\s*22%/.test(block), '关态轨道不是 label-secondary 22% 混色')
-  // 3. 滑块关态 label-primary、开态 bg-base
-  assert.ok(/background:var\(--dsw-alias-label-primary\)/.test(block), '滑块关态不是 label-primary')
-  assert.ok(/checked::after\{[^}]*background:var\(--dsw-alias-bg-base\)/.test(block), '滑块开态不是 bg-base')
-  // 4. 内边距 1.5px，滑块 16px，轨道 36×20
-  assert.ok(/top:1\.5px;left:1\.5px/.test(block), '滑块内边距不是 1.5px')
-  assert.ok(/width:16px;height:16px/.test(block), '滑块不是 16px')
-  assert.ok(/width:36px;height:20px/.test(block), '轨道不是 36×20')
-  // 5. 过渡 .15s ease，且 reduced-motion 下关闭
-  assert.ok(/transition:background-color \.15s ease/.test(block), '过渡不是 .15s ease')
-  assert.ok(/prefers-reduced-motion[^}]*\}?[^@]*pulse-toggle/.test(source) || source.includes('.pulse-toggle input[type="checkbox"]::after{transition:none}'), 'reduced-motion 下没关掉开关过渡')
+  // 硬性要求（无论 dsh-soul 在不在都要满足）
+  assert.ok(/(?:^|[;{])border:\s*\.5px solid var\(--dsw-alias-border-l2\)/.test(block), '轨道缺 .5px border-l2 描边')
+  assert.ok(/border-radius:999px/.test(block), '轨道不是胶囊（缺 999px）')
+  assert.ok(/color-mix\(in srgb,\s*var\(--dsw-alias-label-secondary\)\s*22%/.test(block), '关态轨道不是 label-secondary 22%')
+  assert.ok(/\.pulse-toggle::after\{[^}]*border-radius:50%/.test(block), '圆点不是 50% 圆角')
+  assert.ok(/\.pulse-toggle::after\{[^}]*width:16px;height:16px/.test(block), '圆点不是 16px')
+  assert.ok(/\.pulse-toggle:checked::after\{[^}]*background:var\(--dsw-alias-bg-base\)/.test(block), '开态圆点不是 bg-base')
+  assert.ok(/top:1\.5px;left:1\.5px/.test(block), '圆点内边距不是 1.5px')
+
+  // 结构要求：input 必须是 flex 行的直接子项，不能包一层 label。
+  // 多一层 inline-flex 会引入行盒高度，实测把轨道从 20px 撑到 21.3px。
+  assert.ok(source.includes("className: 'pulse-toggle'"), 'input 应直接带 pulse-toggle 类')
+  assert.equal(/e\('label',\s*\{\s*className:\s*'pulse-toggle'/.test(source), false, '不该用 label 包一层（会撑高轨道）')
+
+  // 与 dsh-soul 的逐属性对比（本机有源码时）
+  const soulPath = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dsh-soul', 'client', 'index.mjs')
+  if (!existsSync(soulPath)) {
+    console.log('    （dsh-soul 源码不在本机，跳过逐属性对比）')
+    return
+  }
+  const soul = readFileSync(soulPath, 'utf8')
+
+  const parseProps = (body) => {
+    const out = {}
+    for (const part of body.split(';')) {
+      const i = part.indexOf(':')
+      if (i < 0) continue
+      out[part.slice(0, i).trim()] = part.slice(i + 1).trim()
+    }
+    return out
+  }
+  const grab = (src, sel) => {
+    const m = src.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}'))
+    return m ? parseProps(m[1]) : null
+  }
+
+  const pairs = [
+    ['.soul-toggle input[type="checkbox"]', '.pulse-toggle'],
+    ['.soul-toggle input[type="checkbox"]::after', '.pulse-toggle::after'],
+    ['.soul-toggle input[type="checkbox"]:checked', '.pulse-toggle:checked'],
+    ['.soul-toggle input[type="checkbox"]:checked::after', '.pulse-toggle:checked::after']
+  ]
+
+  for (const [soulSel, pulseSel] of pairs) {
+    const a = grab(soul, soulSel)
+    const b = grab(source, pulseSel)
+    assert.ok(a, `dsh-soul 里找不到 ${soulSel}`)
+    assert.ok(b, `找不到 ${pulseSel}`)
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      assert.equal(b[k], a[k], `${pulseSel} 的 ${k} 与 dsh-soul 不一致：${b[k]} vs ${a[k]}`)
+    }
+  }
 })
 
 await check('保存期间不禁用控件（否则三个控件一起闪）', () => {

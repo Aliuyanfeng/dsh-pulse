@@ -1,6 +1,6 @@
 {
   "name": "dsh-pulse-overview",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "description": "为 DeepSeek Harness 的会话欢迎页添加活动概览与最近一年的会话 / Token 活跃度热力图。",
   "icon": "./assets/icon.svg",
   "keywords": [
