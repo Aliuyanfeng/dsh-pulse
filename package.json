@@ -1,6 +1,6 @@
 {
   "name": "dsh-pulse-overview",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "description": "为 DeepSeek Harness 的会话欢迎页添加活动概览与最近一年的会话 / Token 活跃度热力图。",
   "icon": "./assets/icon.svg",
   "keywords": [
@@ -16,18 +16,18 @@
   "type": "module",
   "main": "index.mjs",
   "scripts": {
-    "verify": "node scripts/verify-config.mjs && node scripts/verify-activity.mjs && node scripts/verify-token-index.mjs && node scripts/verify-books.mjs && node scripts/verify-overview.mjs && node scripts/verify-host.mjs && node scripts/verify-client.mjs && node scripts/verify-render.mjs && node scripts/verify-placement.mjs && node scripts/verify-nav-icon.mjs",
-    "verify:strict": "node scripts/verify-config.mjs --strict && node scripts/verify-activity.mjs --strict && node scripts/verify-token-index.mjs --strict && node scripts/verify-books.mjs --strict && node scripts/verify-overview.mjs --strict && node scripts/verify-host.mjs --strict && node scripts/verify-client.mjs --strict && node scripts/verify-render.mjs --strict && node scripts/verify-placement.mjs --strict && node scripts/verify-nav-icon.mjs --strict",
+    "verify": "node scripts/verify-config.mjs && node scripts/verify-activity.mjs && node scripts/verify-token-index.mjs && node scripts/verify-books.mjs && node scripts/verify-overview.mjs && node scripts/verify-host.mjs && node scripts/verify-client.mjs && node scripts/verify-render.mjs && node scripts/verify-placement.mjs && node scripts/verify-nav-icon.mjs && node scripts/verify-style-inject.mjs",
+    "verify:strict": "node scripts/verify-config.mjs --strict && node scripts/verify-activity.mjs --strict && node scripts/verify-token-index.mjs --strict && node scripts/verify-books.mjs --strict && node scripts/verify-overview.mjs --strict && node scripts/verify-host.mjs --strict && node scripts/verify-client.mjs --strict && node scripts/verify-render.mjs --strict && node scripts/verify-placement.mjs --strict && node scripts/verify-nav-icon.mjs --strict && node scripts/verify-style-inject.mjs --strict",
     "verify:config": "node scripts/verify-config.mjs",
     "verify:activity": "node scripts/verify-activity.mjs",
     "verify:host": "node scripts/verify-host.mjs",
     "verify:client": "node scripts/verify-client.mjs",
-    "verify:placement": "node scripts/verify-placement.mjs && node scripts/verify-nav-icon.mjs",
+    "verify:placement": "node scripts/verify-placement.mjs && node scripts/verify-nav-icon.mjs && node scripts/verify-style-inject.mjs",
     "verify:token-index": "node scripts/verify-token-index.mjs",
     "verify:books": "node scripts/verify-books.mjs",
     "verify:overview": "node scripts/verify-overview.mjs",
     "verify:render": "node scripts/verify-render.mjs",
-    "verify:nav-icon": "node scripts/verify-nav-icon.mjs"
+    "verify:nav-icon": "node scripts/verify-nav-icon.mjs && node scripts/verify-style-inject.mjs"
   },
   "license": "MIT",
   "peerDependencies": {

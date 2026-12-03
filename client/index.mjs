@@ -222,18 +222,36 @@ window.__ModuleLoader__.load({
 
     // 样式只插一次。宿主有 document 才插 —— 纯 Node 的校验脚本里没有 document，
     // apply 必须能在那种环境下跑完（否则 verify-client 就没法测槽位注册了）。
-    function injectStyles() {
-      if (typeof document === 'undefined' || !document || !document.head) return
+    //
+    // 幂等且可重入：apply 时机早于 React 挂载，`document.head` 可能还不存在；
+    // 早期版本在这里静默 return 之后就不管了，结果是样式永远没进 DOM ——
+    // 开关退回浏览器默认的直角 checkbox，圆点变成方块（实测就是这个症状）。
+    // 现在改成「谁渲染谁确保」：组件渲染时调一次，缺了就补，已有就跳过。
+    function ensureStyles() {
+      if (typeof document === 'undefined' || !document || !document.head) return false
       try {
-        if (typeof document.getElementById === 'function' && document.getElementById(STYLE_ID)) return
+        const existing = typeof document.getElementById === 'function'
+          ? document.getElementById(STYLE_ID)
+          : null
+        if (existing) {
+          // 已经是我们插的那份就什么都不做；内容被换掉（例如热更新）则重写。
+          if (existing.textContent === CSS) return true
+          existing.textContent = CSS
+          return true
+        }
         const el = document.createElement('style')
         el.id = STYLE_ID
         el.textContent = CSS
         document.head.appendChild(el)
+        return true
       } catch {
         // 样式注入失败只影响外观，不该让整个客户端装配失败。
+        return false
       }
     }
+
+    // 兼容旧调用点。
+    const injectStyles = ensureStyles
 
     // -------------------------------------------------------------------------
     // 词典（8 份，键集必须完全一致 —— 由 scripts/verify-client.mjs 钉住）
@@ -1080,6 +1098,7 @@ window.__ModuleLoader__.load({
     // DSH 特有的是页脚：24 小时消息火花线 + 总量的「上下文当量」换算 ——
     // token 数字没有直觉，换算成消息数之后「4.1M 是多大」第一次有了参照。
     function PulseOverview(props) {
+      ensureStyles()
       const t = typeof props.t === 'function' ? props.t : FALLBACK_T
       const { host, gaveUp } = useHeroPortal()
       const [state, setState] = React.useState({ status: 'loading', payload: null })
@@ -1300,6 +1319,7 @@ window.__ModuleLoader__.load({
     // 视觉参照宿主的 InputBar 卡片：与输入框同宽的圆角卡片、53 周 × 7 行、
     // 3px 间距、2px 圆角、月份标签贴在网格下方、hover 放大 + 浮层。
     function PulseHeatmap(props) {
+      ensureStyles()
       const t = typeof props.t === 'function' ? props.t : FALLBACK_T
       const controller = props.controller
       const { host, gaveUp } = useHeroPortal()
@@ -1492,6 +1512,9 @@ window.__ModuleLoader__.load({
 
     // 设置页：开关 + 默认指标。
     function PulseSettings(props) {
+      // 渲染前确保样式在 DOM 里：apply 时机早于 React 挂载，那时 head 可能还没好。
+      // 这里是设置页，正是开关样式唯一被用到的地方，兜在这一层最准。
+      ensureStyles()
       const t = typeof props.t === 'function' ? props.t : FALLBACK_T
       const controller = props.controller
       const [snap, setSnap] = React.useState(() => controller.store.getSnapshot())
