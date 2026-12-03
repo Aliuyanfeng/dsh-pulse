@@ -199,21 +199,30 @@ window.__ModuleLoader__.load({
 .pulse-switch-text{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pulse-switch-label{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
 .pulse-switch-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-/* 开关：与 dsh-soul 的「启用个性化设置」逐字一致（它已与宿主对齐）。
-   结构与样式都是照搬，不再自己推算：
-     · input 直接是 flex 行的子项（没有额外 label 包装）—— 多一层
-       inline-flex 会引入行盒高度，实测让轨道从 20px 变成 21.3px；
-     · 36×20 轨道、圆点 16、内边距 1.5px ⇒ 打开时右移 16px 正好贴边；
-     · 轨道 .5px border-l2 描边，关态 color-mix(label-secondary 22%)；
-     · 圆点关态 label-primary、开态 bg-base；
-     · 过渡 .15s ease，reduced-motion 下关闭。
-   只重绘原生 input[type=checkbox]，无障碍语义（键盘 / 读屏 / 表单序列化）不变。 */
-.pulse-toggle{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:36px;height:20px;margin:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:color-mix(in srgb, var(--dsw-alias-label-secondary) 22%, transparent);position:relative;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
-.pulse-toggle::after{content:"";position:absolute;top:1.5px;left:1.5px;box-sizing:border-box;width:16px;height:16px;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:var(--dsw-alias-label-primary);transition:transform .15s ease}
-.pulse-toggle:checked{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
-.pulse-toggle:checked::after{transform:translateX(16px);background:var(--dsw-alias-bg-base)}
-.pulse-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.pulse-toggle:disabled{opacity:.4;cursor:default}
+/* 开关：逐字照抄宿主自己的 Switch 组件（dsh-web-frontend 里的 button[role=switch]）。
+   宿主源码（反混淆后）：
+     <button type="button" role="switch" aria-checked={checked}
+             aria-label={label} disabled={disabled}>
+       <span class="thumb"/>
+     </button>
+   不是 input[type=checkbox]，也不是 CSS 自绘 —— 之前我照 dsh-soul 的降级路径
+   画了个 input，形状和宿主的真组件永远对不上。
+   权威样式（class 哈希 1ik0f，取自 dsh-web-frontend 的 dist CSS）：
+     .switch { width:36px; height:20px; padding:2px; border:0;
+               border-radius:999px; background:var(--dsw-alias-border-l3) }
+     .switch[aria-checked=true] { background:var(--dsw-alias-brand-primary) }
+     .thumb  { width:16px; height:16px; border-radius:50%;
+               background:var(--dsw-alias-label-primary-foreground) }
+     .switch[aria-checked=false] .thumb { background:var(--dsw-alias-switch-thumb) }
+     .switch[aria-checked=true]  .thumb { transform:translate(16px) }
+   注意 padding 是 2px（不是 1.5px），轨道无描边，关态轨道用 border-l3。 */
+.pulse-switch-control{box-sizing:border-box;position:relative;flex:0 0 auto;width:36px;height:20px;padding:2px;border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;transition:background-color .12s ease}
+.pulse-switch-control[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}
+.pulse-switch-control:disabled{cursor:default;opacity:.5}
+.pulse-switch-control:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
+.pulse-switch-thumb{display:block;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground);transition:transform .12s ease}
+.pulse-switch-control[aria-checked="false"] .pulse-switch-thumb{background:var(--dsw-alias-switch-thumb)}
+.pulse-switch-control[aria-checked="true"] .pulse-switch-thumb{transform:translate(16px)}
 .pulse-metric-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:10px;border-top:.5px solid var(--dsw-alias-border-l1)}
 .pulse-metric-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 @media (prefers-reduced-motion:reduce){.pulse-cell,.pulse-panel,.pulse-switch-btn,.pulse-progress-fill,.pulse-ov-spark-bar{transition:none}.pulse-toggle,.pulse-toggle::after{transition:none}}
@@ -1084,6 +1093,30 @@ window.__ModuleLoader__.load({
           }, option.label)))
     }
 
+    // 开关：照抄宿主 Switch 组件的 DOM 与语义。
+    //
+    // 宿主实现（dsh-web-frontend，反混淆后）：
+    //   <button type="button" role="switch" aria-checked={checked}
+    //           aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}>
+    //     <span class="thumb"/>
+    //   </button>
+    //
+    // 为什么不能自己画 input[type=checkbox]：形状能仿，但宿主的 Switch 是
+    // button + aria-checked，样式挂在 [aria-checked=true] 上；用 input 就得靠
+    // :checked，两套状态语义不同，细节（padding 2px、无描边、thumb 用
+    // label-primary-foreground / switch-thumb）很容易对不上 —— 我前面几版
+    // 就是在这里反复改错。直接复刻结构，宿主怎么变都对得上。
+    function switchOf(label, checked, onChange) {
+      return e('button', {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': checked === true ? 'true' : 'false',
+        'aria-label': label,
+        className: 'pulse-switch-control',
+        onClick: () => onChange()
+      }, e('span', { className: 'pulse-switch-thumb' }))
+    }
+
     // 会话欢迎页的活动概览。
     //
     // 与热力图一样用 portal 挂进 HeroShell 标题下方的容器：两个组件各自创建
@@ -1592,22 +1625,12 @@ window.__ModuleLoader__.load({
             e('div', { className: 'pulse-switch-text' },
               e('div', { className: 'pulse-switch-label' }, t('switch.label')),
               e('div', { className: 'pulse-switch-hint' }, t('switch.hint'))),
-            e('input', {
-              type: 'checkbox',
-              className: 'pulse-toggle',
-              checked,
-              onChange: onToggle
-            })),
+            switchOf(t('switch.label'), checked, onToggle)),
           e('div', { className: 'pulse-switch-row' },
             e('div', { className: 'pulse-switch-text' },
               e('div', { className: 'pulse-switch-label' }, t('overview.switch.label')),
               e('div', { className: 'pulse-switch-hint' }, t('overview.switch.hint'))),
-            e('input', {
-              type: 'checkbox',
-              className: 'pulse-toggle',
-              checked: overviewChecked,
-              onChange: onOverviewToggle
-            })),
+            switchOf(t('overview.switch.label'), overviewChecked, onOverviewToggle)),
           e('div', { className: 'pulse-metric-row' },
             e('div', { className: 'pulse-switch-text' },
               e('div', { className: 'pulse-switch-label' }, t('metric.label')),
