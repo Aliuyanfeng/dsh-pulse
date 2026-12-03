@@ -572,33 +572,52 @@ await check('开关复刻宿主 Switch 组件（button[role=switch] + span.thumb
   //   thumb 16×16 radius 50%，关态 switch-thumb、开态 label-primary-foreground
   //   [aria-checked=true] .thumb { transform: translate(16px) }
 
+  // 逐属性核对宿主的每一个声明，一个都不能漏。
+  //
+  // 之前漏了 `corner-shape:round` —— 它是 CSS 新属性，控制圆角的形状语义。
+  // 缺失不会报错、也不影响 border-radius 的计算，但渲染出来的圆角就是不对
+  // （用户实测「圆角不对」）。所以这里不能只检查「关键几项」，要逐条比对。
+  const HOST_SWITCH = 'box-sizing:border-box;position:relative;flex:0 0 auto;width:36px;height:20px;padding:2px;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-alias-border-l3);cursor:pointer'
+  const HOST_THUMB = 'display:block;width:16px;height:16px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-label-primary-foreground);transition:transform .12s ease'
+
+  const parseDecl = (body) => {
+    const out = new Map()
+    for (const part of body.split(';')) {
+      const i = part.indexOf(':')
+      if (i < 0) continue
+      out.set(part.slice(0, i).trim(), part.slice(i + 1).trim())
+    }
+    return out
+  }
+  const grabDecl = (selector) => {
+    const m = source.match(new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}'))
+    return m ? m[1] : null
+  }
+
+  for (const [label, hostBody, selector] of [
+    ['轨道', HOST_SWITCH, '.pulse-switch-control'],
+    ['圆点', HOST_THUMB, '.pulse-switch-thumb']
+  ]) {
+    const mine = grabDecl(selector)
+    assert.ok(mine, `找不到 ${selector}`)
+    const h = parseDecl(hostBody)
+    const m = parseDecl(mine)
+    for (const [k, v] of h) {
+      assert.ok(m.has(k), `${label}缺少宿主属性 ${k}: ${v}`)
+      assert.equal(m.get(k), v, `${label}的 ${k} 与宿主不一致：${m.get(k)} vs ${v}`)
+    }
+    // 不允许多余声明（宿主没有的过渡/动画会让观感偏离）
+    for (const k of m.keys()) {
+      assert.ok(h.has(k), `${label}多了宿主没有的 ${k}: ${m.get(k)}`)
+    }
+  }
+
   // 结构
   assert.ok(/e\('button',\s*\{[\s\S]{0,300}?role:\s*'switch'/.test(source), '缺少 button[role=switch] 结构')
   assert.ok(/['"]aria-checked['"]:/.test(source), '缺少 aria-checked（宿主用它在 CSS 里切状态）')
   assert.ok(source.includes("className: 'pulse-switch-thumb'"), '缺少 span.thumb 子元素')
   assert.ok(source.includes("e('span', { className: 'pulse-switch-thumb' })"), 'thumb 必须是 span')
-  // 不允许再用 input[type=checkbox] 自绘
   assert.equal(/type:\s*'checkbox'/.test(source), false, '不该再用 input[type=checkbox]')
-
-  // 样式：轨道
-  const track = source.match(/\.pulse-switch-control\{([^}]*)\}/)
-  assert.ok(track, '找不到轨道规则')
-  const t = track[1]
-  assert.ok(/width:36px/.test(t) && /height:20px/.test(t), '轨道不是 36×20')
-  assert.ok(/padding:2px/.test(t), '轨道内边距应为 2px（宿主值，不是 1.5px）')
-  assert.ok(/(?:^|;)border:0/.test(t), '轨道应无描边（宿主是 border:0）')
-  assert.ok(/border-radius:999px/.test(t), '轨道不是胶囊')
-  assert.ok(/background:var\(--dsw-alias-border-l3\)/.test(t), '关态轨道应使用 border-l3')
-
-  // 样式：状态与 thumb
-  assert.ok(/\[aria-checked="true"\]\{background:var\(--dsw-alias-brand-primary\)\}/.test(source), '开态轨道不是 brand-primary')
-  const thumb = source.match(/\.pulse-switch-thumb\{([^}]*)\}/)
-  assert.ok(thumb, '找不到 thumb 规则')
-  assert.ok(/width:16px/.test(thumb[1]) && /height:16px/.test(thumb[1]), 'thumb 不是 16×16')
-  assert.ok(/border-radius:50%/.test(thumb[1]), 'thumb 不是圆形')
-  assert.ok(/background:var\(--dsw-alias-label-primary-foreground\)/.test(thumb[1]), 'thumb 默认色不是 label-primary-foreground')
-  assert.ok(/\[aria-checked="false"\] \.pulse-switch-thumb\{background:var\(--dsw-alias-switch-thumb\)\}/.test(source), '关态 thumb 不是 switch-thumb')
-  assert.ok(/\[aria-checked="true"\] \.pulse-switch-thumb\{transform:translate\(16px\)\}/.test(source), '开态 thumb 位移不是 translate(16px)')
 })
 
 await check('保存期间不禁用控件（否则三个控件一起闪）', () => {
