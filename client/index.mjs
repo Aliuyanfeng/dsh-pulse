@@ -216,11 +216,11 @@ window.__ModuleLoader__.load({
      .switch[aria-checked=false] .thumb { background:var(--dsw-alias-switch-thumb) }
      .switch[aria-checked=true]  .thumb { transform:translate(16px) }
    注意 padding 是 2px（不是 1.5px），轨道无描边，关态轨道用 border-l3。 */
-.pulse-switch-control{box-sizing:border-box;position:relative;flex:0 0 auto;width:36px;height:20px;padding:2px;border:0;border-radius:999px;background:var(--dsw-alias-border-l3);cursor:pointer;transition:background-color .12s ease}
+.pulse-switch-control{box-sizing:border-box;position:relative;flex:0 0 auto;width:36px;height:20px;padding:2px;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-alias-border-l3);cursor:pointer}
 .pulse-switch-control[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}
 .pulse-switch-control:disabled{cursor:default;opacity:.5}
 .pulse-switch-control:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
-.pulse-switch-thumb{display:block;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground);transition:transform .12s ease}
+.pulse-switch-thumb{display:block;width:16px;height:16px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-label-primary-foreground);transition:transform .12s ease}
 .pulse-switch-control[aria-checked="false"] .pulse-switch-thumb{background:var(--dsw-alias-switch-thumb)}
 .pulse-switch-control[aria-checked="true"] .pulse-switch-thumb{transform:translate(16px)}
 .pulse-metric-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:10px;border-top:.5px solid var(--dsw-alias-border-l1)}
@@ -1107,13 +1107,16 @@ window.__ModuleLoader__.load({
     // label-primary-foreground / switch-thumb）很容易对不上 —— 我前面几版
     // 就是在这里反复改错。直接复刻结构，宿主怎么变都对得上。
     function switchOf(label, checked, onChange) {
+      const on = checked === true
       return e('button', {
         type: 'button',
         role: 'switch',
-        'aria-checked': checked === true ? 'true' : 'false',
+        'aria-checked': on ? 'true' : 'false',
         'aria-label': label,
         className: 'pulse-switch-control',
-        onClick: () => onChange()
+        // 传目标值（取反），与宿主 Switch 的 onChange(!checked) 一致。
+        // 回调签名是 (next: boolean)，不是事件 —— 见 onToggle 处的说明。
+        onClick: () => onChange(!on)
       }, e('span', { className: 'pulse-switch-thumb' }))
     }
 
@@ -1583,16 +1586,22 @@ window.__ModuleLoader__.load({
           setPendingOverview(null)
         }
       }
-      const onToggle = (event) => {
-        const next = event.target.checked === true
-        setPending(next)
-        void commit(() => controller.setEnabled(next))
+      // 开关回调收的是**目标值**，不是事件。
+      //
+      // 之前签名是 (event) => event.target.checked，那是给 input[type=checkbox]
+      // 写的。换成宿主那种 button[role=switch] 之后，button 的点击事件没有
+      // target.checked，于是 next 恒为 false —— 表现为「点了没反应」（实际是
+      // 每次都写入 false，开着也变关，关着还是关）。
+      const onToggle = (next) => {
+        const value = next === true
+        setPending(value)
+        void commit(() => controller.setEnabled(value))
       }
 
-      const onOverviewToggle = (event) => {
-        const next = event.target.checked === true
-        setPendingOverview(next)
-        void commit(() => controller.setOverviewEnabled(next))
+      const onOverviewToggle = (next) => {
+        const value = next === true
+        setPendingOverview(value)
+        void commit(() => controller.setOverviewEnabled(value))
       }
 
       const onMetric = (value) => {
