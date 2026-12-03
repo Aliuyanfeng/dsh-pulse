@@ -560,69 +560,45 @@ await check('热力图用 CSS grid 手写（列数按周数动态生成）', () 
   assert.ok(source.includes('minmax(0, 1fr)'))
 })
 
-await check('开关样式与 dsh-soul「启用个性化设置」逐属性一致', () => {
-  // 不再凭推测写死规格。直接读 dsh-soul 的源码逐属性比对 —— 它是用户认可的
-  // 参照，且已与宿主对齐。若它不在本机（CI / 其他机器），退回硬编码检查。
+await check('开关复刻宿主 Switch 组件（button[role=switch] + span.thumb）', () => {
+  // 宿主的 Switch 不是 input，是：
+  //   <button type="button" role="switch" aria-checked={checked}
+  //           aria-label={label}><span class="thumb"/></button>
+  // 样式挂在 [aria-checked=true] 上，不是 :checked。
   //
-  // 之前的教训：我凭「看起来像什么」改了三轮，删描边、换滑块颜色、改内边距，
-  // 全部改错。CSS 属性对比的差异数必须是 0。
-  const start = source.indexOf('.pulse-toggle{')
-  const end = source.indexOf('.pulse-metric-row')
-  assert.ok(start >= 0 && end > start, '找不到开关样式块')
-  const block = source.slice(start, end)
+  // 权威数值取自 dsh-web-frontend 的 dist CSS（class 哈希 1ik0f）：
+  //   width:36px height:20px padding:2px border:0 radius:999px
+  //   background: border-l3 / [aria-checked=true] brand-primary
+  //   thumb 16×16 radius 50%，关态 switch-thumb、开态 label-primary-foreground
+  //   [aria-checked=true] .thumb { transform: translate(16px) }
 
-  // 硬性要求（无论 dsh-soul 在不在都要满足）
-  assert.ok(/(?:^|[;{])border:\s*\.5px solid var\(--dsw-alias-border-l2\)/.test(block), '轨道缺 .5px border-l2 描边')
-  assert.ok(/border-radius:999px/.test(block), '轨道不是胶囊（缺 999px）')
-  assert.ok(/color-mix\(in srgb,\s*var\(--dsw-alias-label-secondary\)\s*22%/.test(block), '关态轨道不是 label-secondary 22%')
-  assert.ok(/\.pulse-toggle::after\{[^}]*border-radius:50%/.test(block), '圆点不是 50% 圆角')
-  assert.ok(/\.pulse-toggle::after\{[^}]*width:16px;height:16px/.test(block), '圆点不是 16px')
-  assert.ok(/\.pulse-toggle:checked::after\{[^}]*background:var\(--dsw-alias-bg-base\)/.test(block), '开态圆点不是 bg-base')
-  assert.ok(/top:1\.5px;left:1\.5px/.test(block), '圆点内边距不是 1.5px')
+  // 结构
+  assert.ok(/e\('button',\s*\{[\s\S]{0,300}?role:\s*'switch'/.test(source), '缺少 button[role=switch] 结构')
+  assert.ok(/['"]aria-checked['"]:/.test(source), '缺少 aria-checked（宿主用它在 CSS 里切状态）')
+  assert.ok(source.includes("className: 'pulse-switch-thumb'"), '缺少 span.thumb 子元素')
+  assert.ok(source.includes("e('span', { className: 'pulse-switch-thumb' })"), 'thumb 必须是 span')
+  // 不允许再用 input[type=checkbox] 自绘
+  assert.equal(/type:\s*'checkbox'/.test(source), false, '不该再用 input[type=checkbox]')
 
-  // 结构要求：input 必须是 flex 行的直接子项，不能包一层 label。
-  // 多一层 inline-flex 会引入行盒高度，实测把轨道从 20px 撑到 21.3px。
-  assert.ok(source.includes("className: 'pulse-toggle'"), 'input 应直接带 pulse-toggle 类')
-  assert.equal(/e\('label',\s*\{\s*className:\s*'pulse-toggle'/.test(source), false, '不该用 label 包一层（会撑高轨道）')
+  // 样式：轨道
+  const track = source.match(/\.pulse-switch-control\{([^}]*)\}/)
+  assert.ok(track, '找不到轨道规则')
+  const t = track[1]
+  assert.ok(/width:36px/.test(t) && /height:20px/.test(t), '轨道不是 36×20')
+  assert.ok(/padding:2px/.test(t), '轨道内边距应为 2px（宿主值，不是 1.5px）')
+  assert.ok(/(?:^|;)border:0/.test(t), '轨道应无描边（宿主是 border:0）')
+  assert.ok(/border-radius:999px/.test(t), '轨道不是胶囊')
+  assert.ok(/background:var\(--dsw-alias-border-l3\)/.test(t), '关态轨道应使用 border-l3')
 
-  // 与 dsh-soul 的逐属性对比（本机有源码时）
-  const soulPath = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dsh-soul', 'client', 'index.mjs')
-  if (!existsSync(soulPath)) {
-    console.log('    （dsh-soul 源码不在本机，跳过逐属性对比）')
-    return
-  }
-  const soul = readFileSync(soulPath, 'utf8')
-
-  const parseProps = (body) => {
-    const out = {}
-    for (const part of body.split(';')) {
-      const i = part.indexOf(':')
-      if (i < 0) continue
-      out[part.slice(0, i).trim()] = part.slice(i + 1).trim()
-    }
-    return out
-  }
-  const grab = (src, sel) => {
-    const m = src.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}'))
-    return m ? parseProps(m[1]) : null
-  }
-
-  const pairs = [
-    ['.soul-toggle input[type="checkbox"]', '.pulse-toggle'],
-    ['.soul-toggle input[type="checkbox"]::after', '.pulse-toggle::after'],
-    ['.soul-toggle input[type="checkbox"]:checked', '.pulse-toggle:checked'],
-    ['.soul-toggle input[type="checkbox"]:checked::after', '.pulse-toggle:checked::after']
-  ]
-
-  for (const [soulSel, pulseSel] of pairs) {
-    const a = grab(soul, soulSel)
-    const b = grab(source, pulseSel)
-    assert.ok(a, `dsh-soul 里找不到 ${soulSel}`)
-    assert.ok(b, `找不到 ${pulseSel}`)
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      assert.equal(b[k], a[k], `${pulseSel} 的 ${k} 与 dsh-soul 不一致：${b[k]} vs ${a[k]}`)
-    }
-  }
+  // 样式：状态与 thumb
+  assert.ok(/\[aria-checked="true"\]\{background:var\(--dsw-alias-brand-primary\)\}/.test(source), '开态轨道不是 brand-primary')
+  const thumb = source.match(/\.pulse-switch-thumb\{([^}]*)\}/)
+  assert.ok(thumb, '找不到 thumb 规则')
+  assert.ok(/width:16px/.test(thumb[1]) && /height:16px/.test(thumb[1]), 'thumb 不是 16×16')
+  assert.ok(/border-radius:50%/.test(thumb[1]), 'thumb 不是圆形')
+  assert.ok(/background:var\(--dsw-alias-label-primary-foreground\)/.test(thumb[1]), 'thumb 默认色不是 label-primary-foreground')
+  assert.ok(/\[aria-checked="false"\] \.pulse-switch-thumb\{background:var\(--dsw-alias-switch-thumb\)\}/.test(source), '关态 thumb 不是 switch-thumb')
+  assert.ok(/\[aria-checked="true"\] \.pulse-switch-thumb\{transform:translate\(16px\)\}/.test(source), '开态 thumb 位移不是 translate(16px)')
 })
 
 await check('保存期间不禁用控件（否则三个控件一起闪）', () => {
