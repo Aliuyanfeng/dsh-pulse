@@ -77,6 +77,56 @@ Token / 消息 / 模型维度时**在本地解压**会话日志、只提取用�
 
 ## 版本历史
 
+### v0.3.12（2026-12-03）
+
+开关现在与宿主「启用个性化设置」完全一致。本版包含三处修复。
+
+**1. 点击开关没反应**
+
+`onToggle` 的签名是给 `input[type=checkbox]` 写的：
+
+```js
+const onToggle = (event) => {
+  const next = event.target.checked === true   // button 没有 .checked
+}
+```
+
+换成 `button[role=switch]` 后 `event.target.checked` 恒为 `undefined`，于是
+`next` 永远是 `false` —— 开着点一下变关，关着点一下还是关，看起来就是「没反应」。
+
+改成收**目标值**（与宿主 `onChange(!checked)` 一致）。
+
+**2. 逐属性对齐宿主，补上 `corner-shape`**
+
+之前我的断言只检查「关键几项」，漏掉声明不会报错、只是画得不一样。现在改成
+**把宿主每一个声明逐条比对**，还额外禁止「多出宿主没有的声明」。
+
+顺带移除了一条宿主没有的轨道 `transition`。
+
+> 说明：`corner-shape:round` 按 MDN 是**初始值**，补上它本身不改变渲染。
+> 圆角真正变对，是因为整体换成了宿主的真实结构（`button` + `span.thumb`），
+> 而不是某一条属性。保留 `corner-shape` 的理由是逐属性对齐 —— 宿主有、
+> 我们没有就会在将来宿主改版时悄悄落后。
+
+**3. 新增点击行为测试**
+
+静态检查抓不到「点了没反应」这类问题 —— `onClick` 存在、签名看起来也对，
+只有真的调用一次才知道值有没有传对。
+
+`scripts/verify-switch-click.mjs` 做真实渲染 + 模拟点击，验证三件事：
+状态翻转、落盘值正确、两个开关互不干扰。
+
+**回归**
+
+- `verify-client` 的开关断言改为逐属性核对（含「不许多余声明」）
+- 新增 `verify-switch-click`（3 项）
+
+断言 274 → **277 项**，脚本 11 → **12 个**。
+
+判别力对照共 13 个变体全部被抓到，包括：删掉 `corner-shape`、padding 改回
+1.5px、加回描边、多出 transition、`flex` 改 `none`、`onToggle` 读事件、
+`switchOf` 不传取反值、传字符串而非布尔。
+
 ### v0.3.11（2026-12-03）
 
 开关改为复刻宿主真正的 Switch 组件 —— 之前一直在仿一个不存在的东西。
