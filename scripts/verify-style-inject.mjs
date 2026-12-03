@@ -27,6 +27,9 @@ function check(name, fn) {
 function assert(cond, msg) {
   if (!cond) throw new Error(msg || 'assertion failed')
 }
+assert.equal = (a, b, msg) => {
+  if (a !== b) throw new Error(msg || `expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`)
+}
 
 console.log('[1] 样式注入函数')
 
@@ -48,22 +51,28 @@ for (const name of ['PulseOverview', 'PulseHeatmap', 'PulseSettings']) {
   })
 }
 
-console.log('\n[3] 开关样式必须是胶囊形，不是直角')
+console.log('\n[3] 开关复刻宿主 Switch（不是 input 自绘）')
 
-check('轨道是 999px 圆角（胶囊）', () => {
-  assert(/border-radius:999px/.test(src), '缺少 border-radius:999px')
+check('轨道是 999px 胶囊且无描边（宿主规格）', () => {
+  const m = src.match(/\.pulse-switch-control\{([^}]*)\}/)
+  assert(m, '找不到轨道规则')
+  assert(/border-radius:999px/.test(m[1]), '轨道不是胶囊')
+  assert(/(?:^|;)border:0/.test(m[1]), '轨道不该有描边（宿主是 border:0）')
 })
 
 check('圆点是 50% 圆角（不是方块）', () => {
-  // input 现在直接是 flex 行的子项，类名就在 input 上（不再有 .pulse-toggle input 这一层）。
-  const m = src.match(/\.pulse-toggle::after\{[^}]*border-radius:([^;}]+)/)
+  // 开关是 button[role=switch] + span.thumb（照抄宿主），圆点在 .pulse-switch-thumb 上。
+  const m = src.match(/\.pulse-switch-thumb\{[^}]*border-radius:([^;}]+)/)
   assert(m, '找不到圆点规则')
   assert(m[1].trim() === '50%', `圆点圆角应为 50%，实际 ${m[1]}`)
 })
 
-check('轨道与圆点都清掉了浏览器默认外观', () => {
-  assert(src.includes('appearance:none'), '缺少 appearance:none —— 浏览器默认 checkbox 会覆盖样式')
-  assert(src.includes('-webkit-appearance:none'), '缺少 -webkit-appearance:none')
+check('结构是 button[role=switch]，不再用 input[type=checkbox]', () => {
+  // 宿主用 button + aria-checked，样式挂在 [aria-checked=true] 上。
+  // 用 input 就得靠 :checked，两套状态语义不同，细节永远对不上。
+  assert(/role:\s*'switch'/.test(src), '缺少 role=switch')
+  assert(src.includes("className: 'pulse-switch-thumb'"), '缺少 span.thumb')
+  assert.equal(/type:\s*'checkbox'/.test(src), false, '不该再用 input[type=checkbox]')
 })
 
 console.log('')
