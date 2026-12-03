@@ -200,21 +200,24 @@ window.__ModuleLoader__.load({
 .pulse-switch-label{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
 .pulse-switch-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .pulse-toggle{display:inline-flex;flex:none;align-items:center;cursor:pointer}
-/* 开关：36×20 轨道（宿主 plugin-manager 的注释明确写着 "the 36px switch"）。
-   三条与宿主对齐的规则：
-     1. 滑块恒为白（--dsw-alias-label-on-color），不是 label-primary ——
-        后者在浅色主题下是近黑色，滑块会变成一个黑球，宿主任何开关都不是这样；
-     2. 关：轨道走 interactive-bg-active（中性灰），没有描边 ——
-        描边会让它在卡片底色上显得像输入框；
-     3. 开：轨道走品牌蓝，滑块仍是白，靠 lv1 阴影与轨道拉开层次。 */
-.pulse-toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:36px;height:20px;margin:0;border:0;border-radius:999px;background:var(--dsw-alias-interactive-bg-active);position:relative;cursor:pointer;transition:background-color var(--ds-transition-duration-fast,100ms) ease}
-.pulse-toggle input[type="checkbox"]::after{content:"";position:absolute;top:2px;left:2px;box-sizing:border-box;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-on-color);box-shadow:var(--dsw-shadow-lv1);transition:transform var(--ds-transition-duration-fast,100ms) ease}
-.pulse-toggle input[type="checkbox"]:checked{background:var(--dsw-static-deepseek-500)}
-.pulse-toggle input[type="checkbox"]:checked::after{transform:translateX(16px)}
-.pulse-toggle input[type="checkbox"]:disabled{opacity:.5;cursor:default}
+/* 开关：与宿主设置页里「个性化」那套完全同规格。
+   规格来自 dsh-soul 的实现（它已与宿主对齐并长期使用），逐字对齐：
+     · 36×20 轨道，圆点 16、内边距 1.5px ⇒ 打开时右移 16px 正好贴右边缘；
+     · 轨道有 .5px border-l2 描边 —— 之前我以为描边像输入框而删掉，是错的；
+     · 关态轨道 color-mix(label-secondary 22%)，不是纯 token；
+     · 圆点关态 label-primary、开态 bg-base（两种主题下都与轨道形成对比）；
+     · 过渡 .15s ease，reduced-motion 下关闭。
+   只重绘原生 input[type=checkbox]，不改 JSX —— 无障碍语义（键盘 / 读屏 /
+   表单序列化）全部照旧，一处 CSS 覆盖所有开关。 */
+.pulse-toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:36px;height:20px;margin:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:color-mix(in srgb, var(--dsw-alias-label-secondary) 22%, transparent);position:relative;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
+.pulse-toggle input[type="checkbox"]::after{content:"";position:absolute;top:1.5px;left:1.5px;box-sizing:border-box;width:16px;height:16px;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:var(--dsw-alias-label-primary);transition:transform .15s ease}
+.pulse-toggle input[type="checkbox"]:checked{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
+.pulse-toggle input[type="checkbox"]:checked::after{transform:translateX(16px);background:var(--dsw-alias-bg-base)}
+.pulse-toggle input[type="checkbox"]:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.pulse-toggle input[type="checkbox"]:disabled{opacity:.4;cursor:default}
 .pulse-metric-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:10px;border-top:.5px solid var(--dsw-alias-border-l1)}
 .pulse-metric-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-@media (prefers-reduced-motion:reduce){.pulse-cell,.pulse-panel,.pulse-switch-btn,.pulse-progress-fill,.pulse-ov-spark-bar{transition:none}}
+@media (prefers-reduced-motion:reduce){.pulse-cell,.pulse-panel,.pulse-switch-btn,.pulse-progress-fill,.pulse-ov-spark-bar{transition:none}.pulse-toggle input[type="checkbox"],.pulse-toggle input[type="checkbox"]::after{transition:none}}
 `.trim()
 
     // 样式只插一次。宿主有 document 才插 —— 纯 Node 的校验脚本里没有 document，
@@ -1501,6 +1504,17 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => controller.store.subscribe(setSnap), [])
 
+      // 设置面板一挂载就重画导航图标。
+      //
+      // 这是最可靠的时机：`apply()` 里那次 paintNavIcon 跑在插件启动时，
+      // 那时设置面板还没打开、导航按钮根本不存在，什么都画不到。
+      // MutationObserver 理论上能兜住，但它观察的是 document.body 的
+      // childList —— 导航栏若是 React 在已有节点上做属性/文本更新而非
+      // 增删节点，观察器不会触发。所以在这里再补一次主动重画。
+      React.useEffect(() => {
+        if (typeof props.repaintNavIcon === 'function') props.repaintNavIcon()
+      }, [])
+
       const commit = async (patch) => {
         setSaving(true)
         setSaveError(null)
@@ -1514,7 +1528,6 @@ window.__ModuleLoader__.load({
           setPendingOverview(null)
         }
       }
-
       const onToggle = (event) => {
         const next = event.target.checked === true
         setPending(next)
@@ -1540,6 +1553,14 @@ window.__ModuleLoader__.load({
         ? pending
         : (snap.metric === METRIC_TOKENS ? METRIC_TOKENS : METRIC_SESSIONS)
 
+      // 保存期间**不禁用控件**。
+      //
+      // 之前给两个开关和分段控件都挂 `disabled: saving`，结果每次点一下，三个控件
+      // 同时变到 opacity .4 再恢复 —— 视觉上就是闪一下。而 pending 已经提供了
+      // 乐观显示（点了立刻按新值画），禁用在观感上是纯损失。
+      //
+      // 连点也不会错乱：每次 commit 都带自己的 patch，服务端按到达顺序落盘，
+      // 最后一次写入即最终状态；pending 在 finally 里清空，读到的是服务端返回值。
       return e('div', { className: 'pulse-section' },
         e('div', { className: 'pulse-section-head' },
           e('span', { className: 'pulse-section-title' }, t('section.title')),
@@ -1553,7 +1574,6 @@ window.__ModuleLoader__.load({
               e('input', {
                 type: 'checkbox',
                 checked,
-                disabled: saving,
                 onChange: onToggle
               }))),
           e('div', { className: 'pulse-switch-row' },
@@ -1564,7 +1584,6 @@ window.__ModuleLoader__.load({
               e('input', {
                 type: 'checkbox',
                 checked: overviewChecked,
-                disabled: saving,
                 onChange: onOverviewToggle
               }))),
           e('div', { className: 'pulse-metric-row' },
@@ -1647,11 +1666,23 @@ window.__ModuleLoader__.load({
         if (!hasDom() || typeof document.querySelectorAll !== 'function') return
         const label = navT('nav.label')
         if (!label) return
+        const want = label.trim()
+        // 宿主导航按钮的结构是 <button><svg/><span>文字</span></button>，
+        // 但**不能假设 span 是第一个子元素**，也不能假设只有一个 span。
+        // 之前用 `querySelector('span')` 取第一个，遇到别的结构就静默跳过，
+        // 表现为「代码跑了但图标没换」。改为遍历按钮内所有 span 找文本匹配，
+        // 匹配到就改这个按钮里的 svg。
         const buttons = document.querySelectorAll('button')
         for (const button of buttons) {
-          // 按 label 文本认按钮：文本内容必须完全等于我们的栏目标题。
-          const span = button.querySelector('span')
-          if (!span || span.textContent.trim() !== label.trim()) continue
+          const spans = button.querySelectorAll('span')
+          let matched = false
+          for (const span of spans) {
+            if (span.textContent.trim() === want) {
+              matched = true
+              break
+            }
+          }
+          if (!matched) continue
           const svg = button.querySelector('svg')
           if (!svg) continue
           if (svg.getAttribute(NAV_DONE) === '1') continue
@@ -1770,7 +1801,9 @@ window.__ModuleLoader__.load({
           hooks: {
             pulseController: controller.store
           },
-          controller
+          controller,
+          // 设置面板挂载时主动重画导航图标（见 PulseSettings 里的说明）。
+          repaintNavIcon: paintNavIcon
         })
       }, PulseSettings))
     }
