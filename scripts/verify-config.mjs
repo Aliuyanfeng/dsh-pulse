@@ -194,16 +194,19 @@ check('兼容性声明用 peerDependencies，不用 engines.dsh', () => {
   const peers = pkg.peerDependencies
   assert.ok(peers && typeof peers === 'object', '缺少 peerDependencies')
 
-  // 我们真的用了 connection.requestRejection 与 webServer.register，
-  // 所以要声明这两个宿主包，且范围必须覆盖 0.2.2-rc.5（本插件验证过的版本）。
+  // 我们真的用了 webServer.register（旧版还用了 connection.requestRejection），
+  // 所以要声明这两个宿主包。范围必须同时覆盖：
+  //   - 0.2.2-rc.5：旧版手动准入校验路径（requestRejection）
+  //   - 0.3.0-rc.1：新版 WebServer auth: 'required' 准入路径
+  // DSH 兼容性评估用 semver.satisfies(..., { includePrerelease: true })，所以
+  // 上限写到 <0.4.0-0 就能覆盖 0.3.0-rc.1 而不会放进 0.4.0 预发布版。
   for (const name of ['@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-host-webserver']) {
     assert.ok(peers[name], `缺少 peer: ${name}`)
     const range = peers[name]
-    assert.ok(range.includes('0.2.2-rc.5'), `${name} 的范围没覆盖 0.2.2-rc.5：${range}`)
-    // 范围不能以 0.2.3 之类更高的下限开头 —— 那正是之前的错误。
-    const lower = /^>=([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)/.exec(range)
-    assert.ok(lower, `${name} 的范围应以 >= 开头：${range}`)
+    const lower = /^>=([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?) <([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$/.exec(range)
+    assert.ok(lower, `${name} 的范围应形如 >=下限 <上限：${range}`)
     assert.equal(lower[1], '0.2.2-rc.5', `${name} 的下限应恰为验证过的 0.2.2-rc.5，实际 ${lower[1]}`)
+    assert.equal(lower[2], '0.4.0-0', `${name} 的上限应排除 0.4.0 预发布，实际 ${lower[2]}`)
   }
 })
 

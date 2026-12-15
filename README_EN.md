@@ -145,10 +145,15 @@ The plugin reads timestamps from your local session files; when token and model 
 are needed it **decompresses those logs locally** and takes only usage counts and
 model names. Nothing is uploaded, and no conversation text is parsed or stored.
 
-The plugin's HTTP routes go through the host's access check
-(`connection.requestRejection`): only DSH's own front end can call them, and requests
-from other pages open in your browser are rejected. If the check itself throws, the
-request is rejected too — a security boundary fails closed, not open.
+The plugin's HTTP routes go through the host's access check: only DSH's own front
+end can call them, and requests from other pages open in your browser are rejected.
+DSH 0.3.0 and newer enforce this through the WebServer route admission policy
+(`auth: 'required'`); older DSH versions still use the manual
+`connection.requestRejection` check as a fallback, and a throwing check fails closed
+rather than open.
+
+Supports DSH `0.2.2-rc.5` and `0.3.0-rc.1` (`peerDependencies` range
+`>=0.2.2-rc.5 <0.4.0-0`).
 
 ## License
 

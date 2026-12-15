@@ -112,7 +112,13 @@ async function main() {
   const registered = []
   const ctx = {
     slots: {
-      inject: (name, cb) => { registered.push({ name, cb }); try { cb() } catch { /* 忽略 */ } },
+      // 模拟 DSH 0.2.x：没有 settings.section.icon 槽位，图标只能走 DOM 替换兜底。
+      // （0.3.0 原生槽位注册在 verify-client 里覆盖。）
+      inject: (name, cb) => {
+        registered.push({ name, cb })
+        if (name === 'settings.section.icon') return
+        try { cb() } catch { /* 忽略 */ }
+      },
       register: (spec, comp) => { registered.push({ spec, comp }); return () => {} }
     },
     locale: {

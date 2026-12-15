@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { LEVEL_COUNT, bucketOf } from '../lib/activity.mjs'
 import { assertCount } from './lib/skip-report.mjs'
 
-const EXPECTED_ASSERTIONS = 33
+const EXPECTED_ASSERTIONS = 34
 
 let passed = 0
 const failures = []
@@ -261,7 +261,8 @@ function installFetch(initialConfig, calls) {
 
 const heroOf = (registered) => registered.filter((r) => r.spec.id === 'pulse-heatmap')
 const overviewOf = (registered) => registered.filter((r) => r.spec.id === 'pulse-overview')
-const settingsOf = (registered) => registered.filter((r) => r.spec.id === 'pulse-settings')
+const settingsOf = (registered) => registered.filter((r) => r.spec.name === 'settings.section' && r.spec.id === 'pulse-settings')
+const iconOf = (registered) => registered.filter((r) => r.spec.name === 'settings.section.icon')
 
 // ==================== 场景一：默认开启 ====================
 
@@ -382,6 +383,25 @@ await check('设置分组：settings.section / order 60', () => {
   assert.equal(settings[0].spec.name, 'settings.section')
   assert.equal(settings[0].spec.order, 60)
   assert.equal(settings[0].spec.label(), 'nav.label')
+})
+
+await check('0.3.0 设置导航图标：注册 settings.section.icon（同 id）+ 可渲染柱状图', () => {
+  const icons = iconOf(caseA.registered)
+  assert.equal(icons.length, 1, '0.3.0 存在 settings.section.icon 槽位时应注册图标')
+  assert.equal(icons[0].spec.id, 'pulse-settings', '图标 id 必须与 settings.section 的 id 一致')
+  assert.equal(icons[0].spec.order, 60)
+  const tree = icons[0].component({ size: 16, active: false })
+  assert.equal(tree.type, 'svg')
+  assert.equal(tree.props.width, 16)
+  assert.equal(tree.props.height, 16)
+  assert.equal(tree.props.viewBox, '0 0 16 16')
+  const paths = (Array.isArray(tree.props.children) ? tree.props.children : [tree.props.children])
+    .filter((child) => child && child.type === 'path')
+  assert.ok(paths.length >= 4, '图标应包含 4 条柱状图 path')
+  for (const path of paths) {
+    assert.equal(path.props.stroke, 'currentColor')
+    assert.equal(path.props.fill, 'none')
+  }
 })
 
 await check('inject 按位置参数拿 sessionId（不是 props 对象）', () => {

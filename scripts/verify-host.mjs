@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { apply, name } from '../index.mjs'
 import { assertCount } from './lib/skip-report.mjs'
 
-const EXPECTED_ASSERTIONS = 29
+const EXPECTED_ASSERTIONS = 30
 
 let passed = 0
 const failures = []
@@ -49,14 +49,17 @@ let rejectionMode = undefined
 let rejectionThrows = false
 let rejectionCalls = 0
 
-function createCtx() {
+// legacy = true 模拟 DSH 0.2.x：connection 有 requestRejection，路由手动调用；
+// legacy = false 模拟 DSH 0.3.0+：connection 没有该方法，改由 WebServer 的
+// auth: 'required' 准入（dispatch 前拦截，未通过不会进 handler）。
+function createCtx({ legacy = true } = {}) {
   const routes = new Map()
   const ctx = {
     inject(deps, callback) {
-      // 宿主侧依赖：路由要 webServer，准入校验要 connection。
+      // 宿主侧依赖：路由要 webServer，兼容连接服务 connection。
       if (!Array.isArray(deps) || !deps.includes('webServer')) return
       if (!deps.includes('connection')) {
-        throw new Error('缺少 connection 依赖：路由没有准入校验')
+        throw new Error('缺少 connection 依赖')
       }
       callback({
         webServer: {
@@ -66,13 +69,15 @@ function createCtx() {
             routes.set(spec.path, spec)
           }
         },
-        connection: {
-          requestRejection() {
-            rejectionCalls += 1
-            if (rejectionThrows) throw new Error('宿主内部故障')
-            return rejectionMode
-          }
-        }
+        connection: legacy
+          ? {
+              requestRejection() {
+                rejectionCalls += 1
+                if (rejectionThrows) throw new Error('宿主内部故障')
+                return rejectionMode
+              }
+            }
+          : {}
       })
     }
   }
@@ -147,16 +152,32 @@ await check('插件名是 pulse', () => {
   assert.equal(name, 'pulse')
 })
 
-await check('注册了三条精确路由', () => {
+await check('注册了三条精确路由，且都声明 auth: required', () => {
   assert.deepEqual([...routes.keys()].sort(), ['/api/pulse/activity', '/api/pulse/config', '/api/pulse/overview'])
-  assert.equal(routes.get('/api/pulse/activity').kind, 'exact')
-  assert.equal(routes.get('/api/pulse/config').kind, 'exact')
-  assert.equal(routes.get('/api/pulse/overview').kind, 'exact')
+  for (const path of ['/api/pulse/activity', '/api/pulse/config', '/api/pulse/overview']) {
+    assert.equal(routes.get(path).kind, 'exact')
+    // 0.3.0 WebServer 按该字段在 dispatch 前做准入；旧版忽略未知字段，
+    // 但看到同一份声明也不会有副作用。
+    assert.equal(routes.get(path).auth, 'required', `${path} 没有声明 auth: required`)
+  }
 })
 
-await check('三条路由都接入宿主准入校验，未通过时拒绝且不读数据', async () => {
-  // 这是安全边界：DSH 的 Web 服务监听 localhost，浏览器里任意网页都能发请求。
-  // 没有 requestRejection，恶意页面就能读走统计、用 POST 改配置。
+await check('0.3.0 宿主（connection 无 requestRejection）：handler 不依赖已移除的方法', async () => {
+  // 0.3.0 删除了 connection.requestRejection。若插件还无脑调用，catch 会把它
+  // 当成拒绝并全部返回 403 —— 首页两块卡和设置页都会失效。
+  const modern = await import('../index.mjs?host=modern')
+  const host = createCtx({ legacy: false })
+  await modern.apply(host.ctx)
+  for (const path of ['/api/pulse/activity', '/api/pulse/overview', '/api/pulse/config']) {
+    assert.equal(host.routes.get(path).auth, 'required')
+  }
+  const res = await call(host.routes.get('/api/pulse/config'))
+  assert.equal(res.status, 200)
+  assert.equal(res.json.ok, true)
+})
+
+await check('旧版宿主：三条路由仍走 requestRejection，未通过时拒绝且不读数据', async () => {
+  // DSH 0.2.x 的准入校验：没有 requestRejection，恶意页面就能读走统计、用 POST 改配置。
   // 这里把校验切成「拒绝」，三条路由都必须 403 且不返回任何数据。
   const paths = ['/api/pulse/activity', '/api/pulse/overview', '/api/pulse/config']
   const before = rejectionCalls
@@ -184,7 +205,7 @@ await check('三条路由都接入宿主准入校验，未通过时拒绝且不�
   assert.equal(ok.json.ok, true)
 })
 
-await check('准入校验抛错时按拒绝处理（失败关闭）', async () => {
+await check('旧版宿主：准入校验抛错时按拒绝处理（失败关闭）', async () => {
   // 安全边界的铁律：校验本身出问题时必须拒绝，不能因为异常而放行。
   // 这里让 requestRejection 真的抛错（宿主内部故障、服务被替换等），
   // 断言路由返回 403 而不是 200 —— 放行才是这里唯一不可接受的结果。
@@ -422,9 +443,10 @@ await check('没有侧栏图标（不占 sidebar.panellist）', () => {
   assert.equal(indexSource.includes('sidebar.panellist'), false)
 })
 
-await check('客户端只挂载 hero 与 settings 两个槽位', () => {
+await check('客户端只挂载 hero 与 settings 相关槽位', () => {
   assert.ok(clientSource.includes("'conversation.hero.options'"))
   assert.ok(clientSource.includes("'settings.section'"))
+  assert.ok(clientSource.includes("'settings.section.icon'"))
   for (const forbidden of ['conversation.view', 'plugins.detail.section', 'conversation.session.header.actions']) {
     assert.equal(clientSource.includes(forbidden), false, `不应注册 ${forbidden}`)
   }

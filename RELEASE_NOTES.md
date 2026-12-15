@@ -77,6 +77,46 @@ Token / 消息 / 模型维度时**在本地解压**会话日志、只提取用�
 
 ## 版本历史
 
+### v0.3.13（2026-12-15）
+
+适配 DeepSeek Harness 0.3.0-rc.1。本版包含三处修复。
+
+**1. 0.3.0 移除 `connection.requestRejection` 导致路由全部 403**
+
+DSH 0.3.0 把请求准入收口到 WebServer 的路由策略：旧 API
+`wsCtx.connection.requestRejection(req)` 已不存在，插件里那句调用会抛
+`TypeError`，被安全兜底 catch 成 403 —— 表现是首页两张卡都显示错误、设置页
+开关保存失败。
+
+- 三条路由都声明 `auth: 'required'`，由 0.3.0 WebServer 在 dispatch 前通过
+  `webserver/authorize`（connection 做来源 + 凭据校验）拦截；未通过不会进 handler。
+- 旧版 DSH（`connection.requestRejection` 仍是函数）保留原来的手动校验与
+  「校验抛错按拒绝处理」的失败关闭语义，继续兼容 0.2.2-rc.5。
+- 新增「0.3.0 宿主（connection 无 requestRejection）」测试场景，真实验证该路径
+  不再依赖被移除的方法。
+
+**2. 设置导航图标改用 0.3.0 原生 `settings.section.icon` 槽位**
+
+0.3.0 新增 `settings.section.icon` 槽位（注册 id 与 section id 对齐即可渲染）。
+现在优先走原生槽位渲染柱状图（不再改动 React 管理的 svg）；旧版没有该槽位时
+保留原有的 DOM 替换兜底。
+
+**3. 兼容性声明覆盖 0.3.0-rc.1**
+
+`peerDependencies` 两个宿主包范围由 `>=0.2.2-rc.5 <0.3.0-0` 调整为
+`>=0.2.2-rc.5 <0.4.0-0`。DSH 的兼容性评估使用
+`semver.satisfies(..., { includePrerelease: true })`，因此上限到 `<0.4.0-0`
+即可覆盖 `0.3.0-rc.1`，同时不放进 0.4.0 的预发布版本。设置页版本号同步为
+`0.3.13`。
+
+**回归**
+
+- `scripts/verify-config.mjs`：断言 peer 范围上下限为 `0.2.2-rc.5` / `0.4.0-0`
+- `scripts/verify-host.mjs`：新增 0.3.0 无 `requestRejection` 路径，保留旧版
+  拒绝与抛错失败关闭测试
+- `scripts/verify-client.mjs`：新增 `settings.section.icon` 注册与柱状图渲染断言
+- `npm run verify` 全部通过（旧版 DOM 图标兜底测试仍覆盖）
+
 ### v0.3.12（2026-12-03）
 
 开关现在与宿主「启用个性化设置」完全一致。本版包含三处修复。

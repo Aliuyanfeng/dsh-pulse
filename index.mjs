@@ -262,15 +262,23 @@ function registerRoutes(ctx) {
     // localhost —— 这意味着**浏览器里任意网页**都能向 127.0.0.1 发请求。没有准入
     // 校验时，一个恶意页面就能读走你的活动统计，甚至用 POST 改掉插件配置。
     //
-    // 宿主的 `connection.requestRejection(req)` 就是干这个的：它检查请求是否来自
-    // 受信任的 DSH 前端（cookie / Origin / Host 三重判断），返回 401/403 表示拒绝、
-    // undefined 表示放行。官方插件（如 open-in-app）的每个自定义路由都以它开头。
-    //
+    // DSH 0.2.x 的 connection 服务提供 `requestRejection(req)`，需要路由自己在 handler
+    // 开头调用；DSH 0.3.0 起这个方法被移除，准入改由 WebServer 按路由的 `auth` 策略
+    // 统一执行（默认 `required`，通过 `webserver/authorize` 事件交给 connection 做来源 +
+    // 凭据校验，未通过时根本不会进 handler）。所以：
+    //   - 路由声明 `auth: 'required'`（新版 WebServer 识别；旧版忽略未知字段）；
+    //   - 旧版仍保留手动调用 requestRejection 的兜底，且校验抛错时失败关闭。
+    const requestRejection = typeof wsCtx.connection.requestRejection === 'function'
+      ? wsCtx.connection.requestRejection.bind(wsCtx.connection)
+      : null
+
     // 返回 true 表示「已经拒绝并结束了响应」，调用方直接 return 即可。
+    // 0.3.0+ 由 WebServer 在 dispatch 前拦截，这里直接放行。
     const rejected = (req, res) => {
+      if (requestRejection === null) return false
       let rejection
       try {
-        rejection = wsCtx.connection.requestRejection(req)
+        rejection = requestRejection(req)
       } catch {
         // 校验本身抛错时按「拒绝」处理：这是安全边界，失败必须关闭而不是放行。
         rejection = 403
@@ -288,6 +296,7 @@ function registerRoutes(ctx) {
     wsCtx.webServer.register({
       kind: 'exact',
       path: '/api/pulse/activity',
+      auth: 'required',
       handler: async (req, res) => {
         if (rejected(req, res)) return
 
@@ -365,6 +374,7 @@ function registerRoutes(ctx) {
     wsCtx.webServer.register({
       kind: 'exact',
       path: '/api/pulse/overview',
+      auth: 'required',
       handler: async (req, res) => {
         if (rejected(req, res)) return
 
@@ -416,6 +426,7 @@ function registerRoutes(ctx) {
     wsCtx.webServer.register({
       kind: 'exact',
       path: '/api/pulse/config',
+      auth: 'required',
       handler: async (req, res) => {
         if (rejected(req, res)) return
 

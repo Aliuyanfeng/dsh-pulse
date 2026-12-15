@@ -66,7 +66,7 @@ window.__ModuleLoader__.load({
     }
 
     const NS = 'pulse'
-    const VERSION = '0.3.0'
+    const VERSION = '0.3.13'
     // 与服务端默认值一致。改这里之前先想清楚：服务端也按 53 周聚合，传别的数字
     // 只是换窗口长度，不是换布局。
     const WEEKS = 53
@@ -1545,6 +1545,32 @@ window.__ModuleLoader__.load({
       return content
     }
 
+    // 设置页导航图标（DSH 0.3.0+ 的 `settings.section.icon` 槽位）。
+    // 与旧版 DOM 替换兜底共用同一组路径；新宿主里图标由 React 原生渲染，
+    // 不再改写 React 管理的 svg 内容。
+    function PulseNavIcon(props) {
+      const size = props && Number(props.size) > 0 ? Number(props.size) : 16
+      const path = (d) => e('path', {
+        d,
+        stroke: 'currentColor',
+        strokeWidth: 1.3,
+        strokeLinecap: 'round',
+        fill: 'none'
+      })
+      return e('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        'aria-hidden': 'true'
+      },
+        path('M2 13.5h12'),
+        path('M4 13.5V7.5'),
+        path('M8 13.5V2.5'),
+        path('M12 13.5V5')
+      )
+    }
+
     // 设置页：开关 + 默认指标。
     function PulseSettings(props) {
       // 渲染前确保样式在 DOM 里：apply 时机早于 React 挂载，那时 head 可能还没好。
@@ -1689,12 +1715,14 @@ window.__ModuleLoader__.load({
 
       // —— 设置面板左侧导航项的图标 ——
       //
-      // 宿主的 `settings.section` 槽位选项只有 id / order / label，**没有 icon**
-      // （见 dsh-client-ui-settings 的 slots.d.ts）。导航图标由 SettingsRoot 里的
-      // `navIcon(id)` 硬编码，未知 id 一律回退到设置齿轮 —— 所以第三方 section
-      // 永远显示齿轮，和我们自己的设置项撞脸。
+      // DSH 0.3.0 起宿主新增 `settings.section.icon` 槽位，id 与 section 对齐即可
+      // 原生渲染图标。0.2.x 没有这个槽位（`settings.section` 选项只有 id / order /
+      // label），导航图标由 SettingsRoot 的 `navIcon(id)` 硬编码，未知 id 一律回退
+      // 到设置齿轮，只能做 DOM 替换兜底。两条路径共用同一组柱状图路径：
+      //   - 新版走槽位注册（React 渲染）；
+      //   - 旧版 / 槽位不存在时走 DOM 替换（只改 svg 内容，不换节点）。
       //
-      // 唯一可行的路径是 DOM 替换，三个约束（照 dsh-plugin-icon 技能的结论）：
+      // DOM 替换的三个约束（照 dsh-plugin-icon 技能的结论）：
       //   1. 只改 <svg> 的内容与 viewBox，不换节点 —— 换节点会丢掉宿主的
       //      className（flex:none）、width/height（16）与 aria-hidden；
       //      svg 一旦失去宽高会退回 300×150，把导航栏撑坏。
@@ -1713,7 +1741,12 @@ window.__ModuleLoader__.load({
       // 我们自己插过的 svg 打标记，避免重复替换与误伤。
       const NAV_DONE = 'data-pulse-nav-icon'
 
+      let nativeIconReady = false
+      let stopDomIconFallback = null
+
       const paintNavIcon = () => {
+        // 新宿主已用原生槽位渲染图标：不要再改 React 管理的 svg。
+        if (nativeIconReady) return
         // 复用 hasDom()：它已经覆盖了「document 存在且是可操作的 DOM」。
         // 离线渲染测试的 document 桩没有 querySelectorAll，缺它就当
         // 「没有导航栏可画」直接返回 —— 那不是真实宿主环境。
@@ -1747,8 +1780,25 @@ window.__ModuleLoader__.load({
         }
       }
 
-      if (hasDom() && typeof MutationObserver === 'function') {
-        ctx.effect(() => {
+      // DSH 0.3.0+ 优先注册原生 `settings.section.icon` 槽位。
+      // ui-settings-general 可能在当前插件之后才声明该槽位，所以 `slots.inject`
+      // 会等到声明出现再回调；回调一旦执行就停掉旧版 DOM 兜底的观察器。
+      ctx.slots.inject('settings.section.icon', () => {
+        nativeIconReady = true
+        if (stopDomIconFallback !== null) {
+          stopDomIconFallback()
+          stopDomIconFallback = null
+        }
+        return ctx.slots.register({
+          name: 'settings.section.icon',
+          id: 'pulse-settings',
+          order: 60,
+          inject: () => ({})
+        }, PulseNavIcon)
+      })
+
+      if (!nativeIconReady && hasDom() && typeof MutationObserver === 'function') {
+        stopDomIconFallback = ctx.effect(() => {
           paintNavIcon()
           // React 会重建导航按钮（切换分区、重开面板），重建后标记消失，
           // 观察器负责再画一次。节流到下一帧，避免连续变更时反复查询 DOM。
