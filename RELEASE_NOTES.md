@@ -77,6 +77,38 @@ Token / 消息 / 模型维度时**在本地解压**会话日志、只提取用�
 
 ## 版本历史
 
+### v0.3.14（2026-12-28）
+
+适配 DeepSeek Harness Desktop 0.4.0-rc.1。
+
+**兼容性声明覆盖 0.4.0-rc.1**
+
+`peerDependencies` 两个宿主包范围由 `>=0.2.2-rc.5 <0.4.0-0` 调整为
+`>=0.2.2-rc.5 <0.5.0-0`。DSH 的兼容性评估使用
+`semver.satisfies(..., { includePrerelease: true })`，上限 `<0.4.0-0` 会把 0.4.0
+的预发布版本一并挡住；`<0.5.0-0` 覆盖 `0.4.0-rc.1`，同时不放进 0.5.0 的预发布版本。
+用宿主原生 `evaluatePluginCompatibility` 在 0.4.0-rc.1 上实测：旧范围被判为不兼容，
+新范围通过；`0.2.2-rc.5` / `0.3.x` / `0.4.x` 通过，`0.5.0-rc.1` 仍被拒绝。
+
+**0.4.0-rc.1 兼容性核查（未发现需要改代码的破坏性变更）**
+
+- host：`webServer.register`（`kind: 'exact'` / `auth: 'required'`）与 `connection`
+  服务仍在；0.3.0 起 `requestRejection` 被移除后的准入路径不变
+- client：`slots` 服务的 `inject` / `register`、`locale.register` / `bind`，
+  以及 `settings.section` / `settings.section.icon` / `conversation.hero.options`
+  三个槽位的声明与 `inject` 契约一致；`conversation.hero.options` 仍为
+  `scope: 'session'` 的 list 槽位，按位置参数传 `sessionId`
+- DOM：`_composerHero` / `_headline` / `_titleGroup` / `_body`、
+  `[data-composer-card]` / `[data-composer-seat]`、`button[role=switch]` 与所用
+  `--dsw-*` 主题 token 在 0.4.0-rc.1 中仍存在
+- 会话日志：0.4.0-rc.1 仍写 `session.v4.jsonl.zstd`（zstd 拼接帧）。用插件自身的
+  `foldTokenUsage` 解析升级后新写入的会话日志成功（48 条结算、模型名正常归集）
+
+**回归**
+
+- `scripts/verify-config.mjs`：peer 上限断言改为 `0.5.0-0`
+- `npm run verify` 全部通过；本版没有改变运行期逻辑
+
 ### v0.3.13（2026-12-15）
 
 适配 DeepSeek Harness 0.3.0-rc.1。本版包含三处修复。

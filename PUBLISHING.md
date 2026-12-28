@@ -19,6 +19,34 @@ usage/cost observatory + heatmap）。因此：
 配置文件名也随之改了（`pulse-overview-config.json` / `pulse-overview-token-index.json`），
 避免与别人的 `dsh-pulse` 共用同一份配置。
 
+## 维护节奏：DSH 升级后先跑兼容性自检
+
+DSH 装载插件前会用 `@deepseek-ai/dsh-app-boot` 的 `evaluatePluginCompatibility`
+校验 `peerDependencies`（只校验 `@deepseek-ai/dsh` 与 `@deepseek-ai/dsh-*` 开头的
+条目，比较对象是 DSH 运行时版本，判定式为
+`semver.satisfies(runtime, range, { includePrerelease: true })`）。
+因此每进一条新的 minor 线（0.3 → 0.4），都要重跑一次自检：
+
+```bash
+# 只看某个运行时版本（desktop 的 app.asar 路径纯 Node 读不了时用这个）
+node scripts/verify-compat.mjs --runtime 0.4.0-rc.1
+
+# 有可读的 DSH 安装时，对着宿主原生判定（--dsh 可指定安装目录或 dsh-app-boot 目录）
+node scripts/verify-compat.mjs
+node scripts/verify-compat.mjs --dsh "D:\...\node_modules\@deepseek-ai\dsh"
+
+# 全量回归
+npm run verify
+```
+
+- 通过 → 无需动作。
+- 不通过 → 推荐把上界放宽为 `>=<最低支持版本> <下一条线>-0`，升版本再发。
+  **别只改范围**：peer 通过 ≠ 代码兼容，还要逐项核对插件用到的宿主 API / 槽位 /
+  DOM 挂载点 / 主题 token / 会话日志格式，核查清单见 `RELEASE_NOTES.md` 中
+  0.3.13 与 0.3.14 的段落。
+- `npm run verify` 已包含 `verify-compat`：定位不到 DSH 时它会明确打印跳过
+  （不算通过）；CI 上没有 DSH 因此是跳过，本地 `npm run verify:strict` 把跳过当失败。
+
 ## 发布到 npm
 
 发布使用 **OIDC 可信发布（Trusted Publishing）**：CI **不保存任何 token**，

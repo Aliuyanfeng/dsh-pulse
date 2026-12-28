@@ -1,6 +1,7 @@
 # 回归套件：push / PR 时跑全部离线校验
 #
-# 为什么需要它：仓库有 9 个校验脚本、252 项断言，但没有任何 CI 在跑它们。
+# 为什么需要它：仓库有一整套离线校验脚本（清单见 package.json 的 verify），
+# 但没有任何 CI 在跑它们。
 # 没有 CI 的后果不是「CI 不绿」，而是**没人知道自己改坏了什么** —— 本机跑一次
 # 全靠自觉，PR 更是完全无法验证。
 #
@@ -8,19 +9,8 @@
 # 装上 peerDependencies 反而会引入「解析到哪一份宿主」的不确定性 —— 校验脚本
 # 断言的是**本仓库的行为**，不是宿主的行为。
 #
-# 覆盖范围（9 个脚本）：
-#   配置/清单   verify-config（28 项）
-#   聚合算法    verify-activity（40 项）
-#   token 索引  verify-token-index（34 项）
-#   书单换算    verify-books（26 项）
-#   概览聚合    verify-overview（30 项）
-#   宿主路由    verify-host（26 项）
-#   客户端装配  verify-client（29 项）
-#   组件渲染    verify-render（28 项）
-#   挂载位置    verify-placement（11 项）
-#
-# 合计 252 项断言。数字对不上时以 `npm run verify` 的输出为准（断言数由各脚本
-# 自己对账，`assertCount` 在数量不符时直接失败，而不是默默放过）。
+# 断言数由各脚本自己在末尾用 `assertCount` 对账（数量不符直接失败），
+# 不在这里重复维护一份快照数字。
 
 name: Verify
 

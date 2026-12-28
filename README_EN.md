@@ -152,8 +152,8 @@ DSH 0.3.0 and newer enforce this through the WebServer route admission policy
 `connection.requestRejection` check as a fallback, and a throwing check fails closed
 rather than open.
 
-Supports DSH `0.2.2-rc.5` and `0.3.0-rc.1` (`peerDependencies` range
-`>=0.2.2-rc.5 <0.4.0-0`).
+Supports DSH `0.2.2-rc.5`, `0.3.0-rc.1` and `0.4.0-rc.1` (`peerDependencies` range
+`>=0.2.2-rc.5 <0.5.0-0`).
 
 ## License
 

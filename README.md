@@ -141,8 +141,8 @@ dsh plugin --profile web add dsh-pulse-overview
 （`auth: 'required'`）；旧版 DSH 仍保留 `connection.requestRejection` 手动校验兜底，
 校验本身出错时按拒绝处理 —— 安全边界失败时关闭，而不是放行。
 
-兼容 DSH `0.2.2-rc.5` 与 `0.3.0-rc.1`（`peerDependencies` 范围为
-`>=0.2.2-rc.5 <0.4.0-0`）。
+兼容 DSH `0.2.2-rc.5`、`0.3.0-rc.1` 与 `0.4.0-rc.1`（`peerDependencies` 范围为
+`>=0.2.2-rc.5 <0.5.0-0`）。
 
 ## 许可证
 

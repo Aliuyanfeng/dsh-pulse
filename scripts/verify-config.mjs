@@ -1,4 +1,4 @@
-﻿// scripts/verify-config.mjs — 配置层与清单契约自检（npm run verify）
+// scripts/verify-config.mjs — 配置层与清单契约自检（npm run verify）
 //
 // 覆盖：
 //   - lib/config.mjs 的默认值、migrateConfig（磁盘脏数据回退）、
@@ -198,15 +198,17 @@ check('兼容性声明用 peerDependencies，不用 engines.dsh', () => {
   // 所以要声明这两个宿主包。范围必须同时覆盖：
   //   - 0.2.2-rc.5：旧版手动准入校验路径（requestRejection）
   //   - 0.3.0-rc.1：新版 WebServer auth: 'required' 准入路径
+  //   - 0.4.0-rc.1：桌面端升级后的宿主（API / 槽位 / 日志格式实测仍兼容）
   // DSH 兼容性评估用 semver.satisfies(..., { includePrerelease: true })，所以
-  // 上限写到 <0.4.0-0 就能覆盖 0.3.0-rc.1 而不会放进 0.4.0 预发布版。
+  // 上限写到 <0.5.0-0 就能覆盖 0.4.0-rc.1 而不会放进 0.5.0 的预发布版。
+  // 注意 <0.4.0-0 会把 0.4.0-rc.1 一并挡住 —— 这正是 0.3.13 装不上 0.4.0-rc.1 的原因。
   for (const name of ['@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-host-webserver']) {
     assert.ok(peers[name], `缺少 peer: ${name}`)
     const range = peers[name]
     const lower = /^>=([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?) <([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$/.exec(range)
     assert.ok(lower, `${name} 的范围应形如 >=下限 <上限：${range}`)
     assert.equal(lower[1], '0.2.2-rc.5', `${name} 的下限应恰为验证过的 0.2.2-rc.5，实际 ${lower[1]}`)
-    assert.equal(lower[2], '0.4.0-0', `${name} 的上限应排除 0.4.0 预发布，实际 ${lower[2]}`)
+    assert.equal(lower[2], '0.5.0-0', `${name} 的上限应覆盖 0.4.0-rc.1、排除 0.5.0 预发布，实际 ${lower[2]}`)
   }
 })
 

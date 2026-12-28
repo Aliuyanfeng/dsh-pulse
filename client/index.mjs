@@ -66,7 +66,7 @@ window.__ModuleLoader__.load({
     }
 
     const NS = 'pulse'
-    const VERSION = '0.3.13'
+    const VERSION = '0.3.14'
     // 与服务端默认值一致。改这里之前先想清楚：服务端也按 53 周聚合，传别的数字
     // 只是换窗口长度，不是换布局。
     const WEEKS = 53
